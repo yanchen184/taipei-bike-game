@@ -63,7 +63,7 @@ export interface Building {
   sign?: string
 }
 
-export type PropKind = 'tree' | 'bench' | 'slide' | 'lamp'
+export type PropKind = 'tree' | 'bench' | 'slide' | 'lamp' | 'streetTree'
 
 export interface Prop {
   id: string

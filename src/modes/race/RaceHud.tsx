@@ -15,7 +15,8 @@ export function formatRaceTime(ms: number): string {
 const TURN_LABEL: Record<TurnKind, string> = { left: '左轉', right: '右轉', straight: '直行', finish: '終點' }
 const TURN_ICON: Record<TurnKind, string> = { left: '↰', right: '↱', straight: '↑', finish: '🏁' }
 
-const BUTTON = 'pointer-events-auto min-h-11 rounded-lg px-4 py-2 font-bold shadow transition active:scale-[0.97]'
+const BUTTON_BASE = 'pointer-events-auto min-h-11 rounded-lg py-2 font-bold shadow transition active:scale-[0.97]'
+const BUTTON = `${BUTTON_BASE} px-4`
 
 function Results({ rows, host, controller }: { rows: readonly ResultRow[]; host: boolean; controller: RaceController }) {
   return (
@@ -59,8 +60,8 @@ export function RaceHud({ controller }: { controller: RaceController }) {
   if (v.phase === 'prep') return <RaceWorkshop controller={controller} />
   return (
     <div data-testid="race-hud">
-      <div className="pointer-events-none absolute left-1/2 top-28 flex -translate-x-1/2 flex-col items-center gap-2 sm:top-4">
-        <div className="flex gap-3 whitespace-nowrap rounded-xl bg-black/60 px-4 py-2 text-sm text-white sm:gap-5 sm:px-5 sm:text-base lg:text-xl">
+      <div className="pointer-events-none absolute inset-x-3 top-24 flex flex-col items-center gap-4 sm:inset-x-auto sm:left-1/2 sm:top-4 sm:-translate-x-1/2 sm:gap-2 lg:top-[1.125rem] lg:gap-2.5">
+        <div className="flex w-full justify-around gap-3 whitespace-nowrap rounded-xl bg-black/60 px-3 py-2 text-sm text-white [@media(min-width:375px)]:text-base sm:w-auto sm:justify-start sm:gap-5 sm:px-5 lg:gap-14 lg:px-10 lg:py-2.5 lg:text-2xl">
           <span data-testid="race-cp">
             檢查點 {v.cp} / {v.cps}
           </span>
@@ -72,7 +73,7 @@ export function RaceHud({ controller }: { controller: RaceController }) {
           </span>
         </div>
         {v.turn && (
-          <div data-testid="race-turn" data-kind={v.turn} className="flex items-center gap-2 rounded-xl bg-black/60 px-4 py-1.5 text-lg font-bold text-white">
+          <div data-testid="race-turn" data-kind={v.turn} className="flex items-center gap-2 rounded-xl bg-black/60 px-8 py-2 text-2xl font-bold text-white sm:px-4 sm:py-1.5 sm:text-lg lg:px-10 lg:text-2xl">
             <span aria-hidden="true" className="text-2xl leading-none">
               {TURN_ICON[v.turn]}
             </span>
@@ -108,7 +109,7 @@ export function RaceHud({ controller }: { controller: RaceController }) {
         </div>
       )}
       {v.phase !== 'over' && (
-        <button type="button" data-testid="race-quit" className={`${BUTTON} absolute right-4 top-4 bg-black/60 text-white sm:bottom-6 sm:left-4 sm:right-auto sm:top-auto`} onClick={() => controller.leave()}>
+        <button type="button" data-testid="race-quit" className={`${BUTTON_BASE} absolute right-2.5 top-3 bg-black/60 px-6 text-lg text-white sm:bottom-6 sm:left-4 sm:right-auto sm:top-auto sm:px-4 sm:text-base lg:bottom-16 lg:left-6 lg:px-9 lg:text-xl`} onClick={() => controller.leave()}>
           退出比賽
         </button>
       )}

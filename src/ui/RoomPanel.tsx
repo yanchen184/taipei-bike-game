@@ -8,7 +8,7 @@ export function RoomPanel({ racing }: { racing: boolean }) {
   if (!online) return null
   return (
     <div data-testid="room-panel"
-      className={`pointer-events-none w-48 space-y-2 ${racing ? 'hidden sm:block' : ''} rounded-xl bg-black/55 px-4 py-3 text-white`}
+      className={`pointer-events-none w-48 space-y-2 ${racing ? 'hidden sm:block short:hidden' : ''} rounded-xl bg-black/55 px-4 py-3 text-white`}
     >
       <div className="text-sm text-white/80">
         房號 <span data-testid="room-code" className="ml-1 text-xl font-black tracking-widest text-amber-300">{online.link.code}</span>
