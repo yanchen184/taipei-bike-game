@@ -22,7 +22,7 @@ import { Hud } from './ui/Hud'
 import { RoomPanel } from './ui/RoomPanel'
 import { SceneErrorBoundary } from './ui/SceneErrorBoundary'
 import { StampBook } from './ui/StampBook'
-import { TouchControls } from './ui/TouchControls'
+import { TouchButtons, TouchControls } from './ui/TouchControls'
 import { Title } from './ui/Title'
 import { useLobbyAccount } from './ui/useLobbyAccount'
 
@@ -67,9 +67,12 @@ function Game({ engine, online, cloud }: Session) {
           <SceneErrorBoundary>
             <World keyboard={keyboard} ModeScene={mode.Scene} onScene={setScene} />
           </SceneErrorBoundary>
-          <TouchControls keyboard={keyboard} racing={mode !== freeRoam} />
+          <TouchControls keyboard={keyboard} />
           <Hud racing={mode !== freeRoam} />
-          <RoomPanel />
+          <div className="pointer-events-none absolute right-3 top-4 flex flex-col items-end gap-2 sm:right-4">
+            <RoomPanel racing={mode !== freeRoam} />
+            <TouchButtons keyboard={keyboard} racing={mode !== freeRoam} />
+          </div>
           <mode.Hud />
           {mode === freeRoam && <RaceLobby controller={race} />}
           <StampBook />

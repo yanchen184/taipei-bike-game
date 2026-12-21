@@ -1,5 +1,5 @@
 import { devices, expect, test, type CDPSession, type Page } from '@playwright/test'
-import { snapshot, startSolo } from './helpers'
+import { createRoom, snapshot, startSolo } from './helpers'
 
 type Point = { x: number; y: number }
 
@@ -100,5 +100,27 @@ test.describe('D8 觸控操作（手機）', () => {
     await expect(page.getByTestId('touch-summon')).toBeVisible()
     await expect(page.getByTestId('touch-handbrake')).toHaveCount(0)
     await page.screenshot({ path: testInfo.outputPath('d8-5-bike.png') })
+  })
+
+  test('[D8-7] 連線時房間面板與右側按鈕、退出比賽鈕互不重疊（E2E）', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    await createRoom(page, '驗收甲')
+    const panel = await page.getByTestId('room-panel').boundingBox()
+    const first = await page.getByTestId('touch-interact').boundingBox()
+    expect(panel).not.toBeNull()
+    expect(first!.y).toBeGreaterThanOrEqual(panel!.y + panel!.height)
+    await page.screenshot({ path: testInfo.outputPath('d8-7-roam.png') })
+
+    await page.getByTestId('race-ai-count').selectOption('0')
+    await page.getByTestId('race-start').click()
+    await expect
+      .poll(() => page.evaluate(() => window.__taipei!.race()?.view.phase), { timeout: 35_000 })
+      .toBe('racing')
+    await expect(page.getByTestId('race-quit')).toBeVisible()
+    await expect(page.getByTestId('room-panel')).toBeHidden()
+    const quit = await page.getByTestId('race-quit').boundingBox()
+    const reset = await page.getByTestId('touch-reset').boundingBox()
+    expect(reset!.y).toBeGreaterThanOrEqual(quit!.y + quit!.height)
+    await page.screenshot({ path: testInfo.outputPath('d8-7-race.png') })
   })
 })
