@@ -123,23 +123,40 @@ function signMaterial(text: string, variant: number): THREE.MeshLambertMaterial 
   return material
 }
 
-/** 從騎樓上方垂直伸出、垂直於立面的直立招牌 */
-function Sign({ building }: { building: Building }) {
-  const text = building.sign
-  if (!text) return null
-  const variant = hash(building.id) % 4
-  const height = [...text].length * SIGN_CHAR + 0.2
-  const f = building.footprint
-  const [x, z] = frontCorners(f, building.facing)[hash(building.id) % 2]!
+/** 住宅一樓的原創通用店名（不用真實品牌） */
+const APARTMENT_SIGNS = ['牙醫診所', '補習班', '五金行', '洗衣店', '眼鏡行', '中醫診所', '美髮', '機車行', '文具', '花店']
+
+interface SignGroup {
+  text: string
+  variant: number
+  items: Placement[]
+}
+
+function signOf(b: Building): { text: string; variant: number; corner: number } | null {
+  if (b.sign) return { text: b.sign, variant: hash(b.id) % 4, corner: hash(b.id) % 2 }
+  if (b.kind !== 'apartment' || !b.arcade) return null
+  const text = APARTMENT_SIGNS[hash(b.id + 'sign') % APARTMENT_SIGNS.length]!
+  return { text, variant: hash(text) % 4, corner: hash(b.id) % 2 }
+}
+
+/** 從騎樓上方垂直伸出、垂直於立面的直立招牌，同字同配色合併成一批 */
+function layoutSigns(buildings: readonly Building[]): SignGroup[] {
+  const groups = new Map<string, SignGroup>()
   const out = SIGN_WIDTH / 2
   const offset: Record<Side, [number, number]> = { n: [0, -out], s: [0, out], w: [-out, 0], e: [out, 0] }
-  const [dx, dz] = offset[building.facing]
-  const rotY = building.facing === 'n' || building.facing === 's' ? 0 : Math.PI / 2
-  return (
-    <mesh position={[x + dx, SIGN_BOTTOM + height / 2, z + dz]} rotation={[0, rotY, 0]} material={signMaterial(text, variant)}>
-      <boxGeometry args={[SIGN_DEPTH, height, SIGN_WIDTH]} />
-    </mesh>
-  )
+  for (const b of buildings) {
+    const sign = signOf(b)
+    if (!sign) continue
+    const [x, z] = frontCorners(b.footprint, b.facing)[sign.corner]!
+    const [dx, dz] = offset[b.facing]
+    const rotY = b.facing === 'n' || b.facing === 's' ? 0 : Math.PI / 2
+    const height = [...sign.text].length * SIGN_CHAR + 0.2
+    const key = `${sign.text}-${sign.variant}`
+    const group = groups.get(key) ?? { text: sign.text, variant: sign.variant, items: [] }
+    group.items.push({ x: x + dx, y: SIGN_BOTTOM, z: z + dz, sx: SIGN_DEPTH, sy: height, sz: SIGN_WIDTH, rotY })
+    groups.set(key, group)
+  }
+  return [...groups.values()]
 }
 
 function Tower({ building }: { building: Building }) {
@@ -174,8 +191,8 @@ function Tower({ building }: { building: Building }) {
 
 export function Buildings({ buildings }: { buildings: readonly Building[] }) {
   const layout = useMemo(() => layoutBuildings(buildings), [buildings])
+  const signs = useMemo(() => layoutSigns(buildings), [buildings])
   const towers = buildings.filter((b) => b.kind === 'tower')
-  const shops = buildings.filter((b) => b.sign)
   const { groundFloor } = texturedMaterials()
   return (
     <group>
@@ -185,8 +202,8 @@ export function Buildings({ buildings }: { buildings: readonly Building[] }) {
       <Instanced items={layout.ground} material={groundFloor} />
       <Instanced items={layout.pillars} material={pillarMaterial} />
       <Instanced items={layout.tanks} material={tankMaterial} />
-      {shops.map((b) => (
-        <Sign key={b.id} building={b} />
+      {signs.map((g) => (
+        <Instanced key={`${g.text}-${g.variant}`} items={g.items} material={signMaterial(g.text, g.variant)} />
       ))}
       {towers.map((b) => (
         <Tower key={b.id} building={b} />

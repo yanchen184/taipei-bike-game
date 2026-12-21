@@ -135,7 +135,7 @@ export function RaceMinimap({ controller }: { controller: RaceController }) {
       width={MINIMAP_SIZE}
       height={MINIMAP_SIZE}
       viewBox={`${-HALF} ${-HALF} ${MINIMAP_SIZE} ${MINIMAP_SIZE}`}
-      className="pointer-events-none absolute bottom-6 right-6 rounded-2xl bg-black/55 shadow-lg"
+      className="pointer-events-none absolute bottom-4 right-3 h-32 w-32 rounded-2xl bg-black/55 shadow-lg tall:bottom-7 tall:h-40 tall:w-40 sm:bottom-6 sm:right-6 sm:h-44 sm:w-44 short:bottom-3 short:right-3 short:h-32 short:w-32 lg:bottom-[5.5rem] lg:h-52 lg:w-52"
       aria-label="小地圖"
       role="img"
     >

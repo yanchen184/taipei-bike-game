@@ -114,6 +114,7 @@ Codex 產圖這輪不能用（用量上限），目標稿改用手寫 HTML：[te
 | 動作按鈕 | 右側一欄 56 px 圓鈕（≥ 44 px），依狀態換一組；按下即觸發、`active:scale-95` 回饋；手煞車按住生效 | D8-3、D8-5（互動上車、喇叭計數 +1、下車、騎車後換成召喚） |
 | 提示文字 | 觸控裝置寫按鈕名稱：「點「互動」上車」「召喚腳踏車」「點手冊外的地方關閉」；桌機照舊寫「按 E 上車」「召喚腳踏車 (B)」「按 M 或 Esc 關閉」（`src/ui/controlHints.ts`） | D8-6（單元＋Pixel 5 E2E） |
 | 房間面板 | 連線時右上欄：房間面板在上、動作按鈕接在下面；手機比賽中房間面板收起（資訊列已有名次），按鈕排在「退出比賽」下面 | D8-7（Pixel 5：閒逛時第一顆按鈕在面板下緣以下；比賽中面板隱藏、「回檢查點」在退出鈕下緣以下） |
+| 比賽 HUD 版面 | 尺寸照 pixel-match 目標稿：直立高手機（寬 < 640、高 ≥ 800）放大資訊列、按鈕 62 px；橫放手機（寬 ≥ 640、高 ≤ 500）縮小小地圖、收起操作提示列 | D8-8（7 種視窗：互不重疊、不出界、按鈕 ≥ 44 px） |
 
 截圖（393×851，Pixel 5）：[步行搖桿](images/touch/393-walk-stick.png)、[開車](images/touch/393-drive.png)、[騎車](images/touch/393-bike.png)。按鈕在右側 5.5rem 起往下排，不蓋左上狀態卡、左下比賽面板與右下速度。
 
@@ -123,12 +124,14 @@ Codex 產圖這輪不能用（用量上限），目標稿改用手寫 HTML：[te
 
 | 畫面 | ±24 px 內 | 結構（存在、不出界、不重疊） | 差異表 | 並排圖 |
 |---|---|---|---|---|
-| 390 比賽 | 4/10 | ✅ | [diff-390-race.md](images/pixel-match/diff-390-race.md) | [compare-390-race.png](images/pixel-match/compare-390-race.png) |
-| 1440 比賽 | 0/8 | ✅ | [diff-1440-race.md](images/pixel-match/diff-1440-race.md) | [compare-1440-race.png](images/pixel-match/compare-1440-race.png) |
+| 390 比賽 | 11/11（2026-12-21 HUD 放大後；改前 4/10） | ✅ | [diff-390-race.md](images/pixel-match/diff-390-race.md) | [compare-390-race.png](images/pixel-match/compare-390-race.png) |
+| 1440 比賽 | 8/8（2026-12-21 HUD 放大後；改前 0/8） | ✅ | [diff-1440-race.md](images/pixel-match/diff-1440-race.md) | [compare-1440-race.png](images/pixel-match/compare-1440-race.png) |
 | 390 成績表 | 0/3 | ✅ | [diff-390-results.md](images/pixel-match/diff-390-results.md) | [compare-390-results.png](images/pixel-match/compare-390-results.png) |
 | 1440 成績表 | 0/3 | ✅ | [diff-1440-results.md](images/pixel-match/diff-1440-results.md) | [compare-1440-results.png](images/pixel-match/compare-1440-results.png) |
 
-差異都是尺寸與位置的取捨，版面結構一致：目標稿的面板、字、按鈕都比實作大（1440 資訊列寬 503 vs 327、成績卡 518 vs 416、按鈕 165 vs 96）；390 觸控按鈕目標在右側中段（y 262 起），實作在資訊列右邊（y 88 起）；1440「退出比賽」目標在 y 790，實作貼底 y 832。這些是美術方向，沒有改，等尊上決定。
+差異都是尺寸與位置的取捨，版面結構一致：目標稿的面板、字、按鈕都比實作大（1440 資訊列寬 503 vs 327、成績卡 518 vs 416、按鈕 165 vs 96）；390 觸控按鈕目標在右側中段（y 262 起），實作在資訊列右邊（y 88 起）；1440「退出比賽」目標在 y 790，實作貼底 y 832。比賽畫面已照目標稿放大與移位（並排圖為目標稿｜改前｜改後）；成績表尚未調整。
+
+比賽街景：人行道每 20 m 交錯放路燈與低多邊形行道樹（C1-11），騎樓公寓掛直式原創招牌（牙醫診所、補習班、五金行等），不用目標稿裡的真實商號。390×844 CPU×4 比賽 FPS：改前 15.8／11.2／21.1，改後 18.4／18.7／28.1；1440 比賽 60.2 不變。
 
 ## 正式站可玩性（S4，2026-12-21）
 
@@ -165,7 +168,7 @@ Codex 產圖這輪不能用（用量上限），目標稿改用手寫 HTML：[te
 
 | 項目 | 原因 |
 |---|---|
-| 比賽 HUD、成績表照目標稿調尺寸 | 美術方向，等尊上決定（見「Pixel-match（比賽畫面、成績表）」） |
+| 成績表照目標稿調尺寸 | 美術方向，等尊上決定（見「Pixel-match（比賽畫面、成績表）」） |
 | 真手機、音效 | 只用 Playwright 模擬 Pixel 5 觸控；沒有在實機上玩，也沒有聽音效 |
 | L5 人工凍結的重播 | 需要尊上親自玩一場並認可「這場手感對」再凍結；本輪沒有這個輸入 |
 | 深連結回到比賽、卡牌圖、棄石按鈕 | 從其他遊戲的清單抄來的項目，台北狂騎沒有這些功能，不適用 |

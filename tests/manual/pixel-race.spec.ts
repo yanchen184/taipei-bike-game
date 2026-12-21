@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import type { DebugRace } from '../../src/game/debug'
 import { startSolo } from '../e2e/helpers'
@@ -135,14 +135,19 @@ function writeDiff(label: string, screen: 'race' | 'results', title: string, r: 
   )
 }
 
+/** 目標稿｜改前｜改後；沒有 before-*.png 的畫面只排目標稿與實作 */
 async function sideBySide(browser: Browser, label: string, screen: string, width: number, height: number): Promise<void> {
-  const page = await browser.newPage({ viewport: { width: width * 2 + 24, height: height + 40 } })
+  const before = `${OUT}/before-${label}-${screen}.png`
+  const panels: [string, string][] = [
+    ['目標稿', `${OUT}/target-${label}-${screen}.png`],
+    ...(existsSync(before) ? ([['改前', before]] as [string, string][]) : []),
+    [existsSync(before) ? '改後' : '實作', `${OUT}/actual-${label}-${screen}.png`],
+  ]
+  const page = await browser.newPage({ viewport: { width: (width + 24) * panels.length - 24, height: height + 40 } })
   const img = (file: string) => `data:image/png;base64,${readFileSync(file).toString('base64')}`
-  await page.setContent(
-    `<body style="margin:0;display:flex;gap:24px;font:14px sans-serif;background:#fff">` +
-      `<figure style="margin:0"><figcaption style="height:40px;line-height:40px">目標稿</figcaption><img style="width:${width}px;height:${height}px;object-fit:fill" src="${img(`${OUT}/target-${label}-${screen}.png`)}"></figure>` +
-      `<figure style="margin:0"><figcaption style="height:40px;line-height:40px">實作</figcaption><img src="${img(`${OUT}/actual-${label}-${screen}.png`)}"></figure></body>`,
-  )
+  const figure = ([caption, file]: [string, string]) =>
+    `<figure style="margin:0"><figcaption style="height:40px;line-height:40px">${caption}</figcaption><img style="width:${width}px;height:${height}px;object-fit:fill" src="${img(file)}"></figure>`
+  await page.setContent(`<body style="margin:0;display:flex;gap:24px;font:14px sans-serif;background:#fff">${panels.map(figure).join('')}</body>`)
   await page.screenshot({ path: `${OUT}/compare-${label}-${screen}.png` })
   await page.close()
 }

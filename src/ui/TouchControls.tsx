@@ -112,7 +112,11 @@ function Joystick({ keyboard }: { keyboard: Keyboard }) {
   )
 }
 
-function ActionButton({ spec, keyboard }: { spec: ButtonSpec; keyboard: Keyboard }) {
+/** 手機比賽時按鈕排在路線提示下方；高手機照目標稿放大，矮手機縮小以免碰到下方的體力條 */
+const RACE_BUTTON_SIZE = 'h-12 w-12 text-xs tall:h-[3.875rem] tall:w-[3.875rem] tall:text-sm sm:h-14 sm:w-14 sm:text-xs'
+const RACE_COLUMN = 'mt-[12rem] gap-1.5 tall:mt-[15.375rem] tall:gap-2.5 sm:mt-0 sm:gap-2'
+
+function ActionButton({ spec, keyboard, racing }: { spec: ButtonSpec; keyboard: Keyboard; racing: boolean }) {
   const engine = useEngine()
   const press = (e: ReactPointerEvent<HTMLButtonElement>) => {
     e.preventDefault()
@@ -126,7 +130,7 @@ function ActionButton({ spec, keyboard }: { spec: ButtonSpec; keyboard: Keyboard
     <button
       type="button"
       data-testid={spec.testId}
-      className="flex h-14 w-14 touch-none items-center justify-center rounded-full border border-white/30 bg-black/55 text-xs font-bold leading-tight text-white shadow-lg transition-transform duration-100 active:scale-95 active:bg-white/30"
+      className={`flex touch-none items-center justify-center rounded-full border border-white/30 bg-black/55 font-bold ${racing ? RACE_BUTTON_SIZE : 'h-14 w-14 text-xs'} leading-tight text-white shadow-lg transition-transform duration-100 active:scale-95 active:bg-white/30`}
       onPointerDown={press}
       onPointerUp={release}
       onPointerCancel={release}
@@ -153,18 +157,18 @@ export function TouchControls({ keyboard }: { keyboard: Keyboard }) {
 
 /**
  * 觸控裝置右側的動作按鈕，放在右上欄位裡、房間面板下面；桌機不渲染。
- * 手機比賽時房間面板收起、右上是「退出比賽」，所以按鈕往下留一個按鈕的高度。
+ * 手機比賽時房間面板收起，右上是「退出比賽」、上方中間是比賽資訊與路線提示，所以按鈕排到它們下面。
  */
 export function TouchButtons({ keyboard, racing }: { keyboard: Keyboard; racing: boolean }) {
   const coarse = useCoarsePointer()
   const mode = useHudField('mode')
   const online = useOnline()
   if (!coarse) return null
-  const offset = online ? (racing ? 'mt-[4.5rem] sm:mt-0' : '') : 'mt-[4.5rem]'
+  const layout = racing ? RACE_COLUMN : `gap-2 ${online ? '' : 'mt-[4.5rem]'}`
   return (
-    <div className={`pointer-events-auto flex flex-col gap-2 ${offset}`}>
+    <div className={`pointer-events-auto flex flex-col ${layout}`}>
       {buttonsFor(racing, mode).map((spec) => (
-        <ActionButton key={spec.testId} spec={spec} keyboard={keyboard} />
+        <ActionButton key={spec.testId} spec={spec} keyboard={keyboard} racing={racing} />
       ))}
     </div>
   )

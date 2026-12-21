@@ -11,10 +11,12 @@ const trunk = new THREE.MeshLambertMaterial({ color: '#6b4a2f' })
 const leaves = new THREE.MeshLambertMaterial({ color: '#3f7d3a' })
 const wood = new THREE.MeshLambertMaterial({ color: '#9a6b3f' })
 const slideMaterial = new THREE.MeshLambertMaterial({ color: '#e0533d' })
+const streetLeaves = new THREE.MeshLambertMaterial({ color: '#6fae45', flatShading: true })
 const pole = new THREE.MeshLambertMaterial({ color: '#5c6166' })
 
 const CYLINDER = new THREE.CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0)
 const CROWN = new THREE.SphereGeometry(0.5, 10, 8).translate(0, 0.5, 0)
+const STREET_CROWN = new THREE.IcosahedronGeometry(0.5, 0).translate(0, 0.5, 0)
 
 function size(p: Prop): { w: number; d: number } {
   const r = p.rect
@@ -28,10 +30,11 @@ interface PropLayout {
   slides: Placement[]
   poles: Placement[]
   heads: Placement[]
+  streetCrowns: Placement[]
 }
 
 function layoutProps(props: readonly Prop[]): PropLayout {
-  const out: PropLayout = { trunks: [], crowns: [], benches: [], slides: [], poles: [], heads: [] }
+  const out: PropLayout = { trunks: [], crowns: [], benches: [], slides: [], poles: [], heads: [], streetCrowns: [] }
   for (const p of props) {
     const { x, z } = p.pos
     const { w, d } = size(p)
@@ -50,6 +53,12 @@ function layoutProps(props: readonly Prop[]): PropLayout {
         out.poles.push({ x, y: 0, z, sx: 0.18, sy: LAMP_HEIGHT, sz: 0.18 })
         out.heads.push({ x, y: LAMP_HEIGHT, z, sx: LAMP_HEAD, sy: 0.25, sz: LAMP_HEAD })
         break
+      case 'streetTree': {
+        const scale = 0.85 + ((Math.abs(Math.round(x * 7 + z * 13)) % 4) * 0.1)
+        out.trunks.push({ x, y: 0, z, sx: 0.3, sy: 2.6 * scale, sz: 0.3 })
+        out.streetCrowns.push({ x, y: 2 * scale, z, sx: 2.6 * scale, sy: 3 * scale, sz: 2.6 * scale, rotY: x + z })
+        break
+      }
     }
   }
   return out
@@ -61,6 +70,7 @@ export function Props({ props }: { props: readonly Prop[] }) {
     <group>
       <Instanced items={layout.trunks} material={trunk} geometry={CYLINDER} />
       <Instanced items={layout.crowns} material={leaves} geometry={CROWN} />
+      <Instanced items={layout.streetCrowns} material={streetLeaves} geometry={STREET_CROWN} />
       <Instanced items={layout.benches} material={wood} />
       <Instanced items={layout.slides} material={slideMaterial} />
       <Instanced items={layout.poles} material={pole} geometry={CYLINDER} />
