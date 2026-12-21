@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { CAR_LANE_OFFSET, ROAD_COUNT, ROAD_WIDTH, generateCity, isOnRoad, roadNameAt } from './city'
+import { CAR_LANE_OFFSET, ROAD_COUNT, ROAD_WIDTH, SIDEWALK, STREET_TREE_CURB_GAP, generateCity, isOnRoad, roadCenter, roadNameAt } from './city'
 import { circleHitsRect, isFree, rectsOverlap } from './collide'
 import { CAR_RADIUS } from './player'
 import type { CityMap, Intersection, Rect } from './types'
@@ -80,13 +80,18 @@ describe('C1 城市生成', () => {
     }
   })
 
-  test('[C1-11] 行道樹沿人行道每 20 m 一棵，只畫不擋路', () => {
+  test('[C1-11] 行道樹沿人行道每 10 m 一棵、靠路緣，只畫不擋路', () => {
     const city = generateCity(SEEDS[0]!)
     const trees = city.props.filter((p) => p.kind === 'streetTree')
     const lamps = city.props.filter((p) => p.kind === 'lamp')
-    expect(trees.length).toBeGreaterThan(0)
-    expect(trees.length).toBe((lamps.length * 2) / 3)
-    for (const t of trees) expect(t.rect).toBeUndefined()
+    expect(trees.length).toBe(lamps.length * 2)
+    const curbDist = ROAD_WIDTH / 2 - SIDEWALK + STREET_TREE_CURB_GAP
+    for (const t of trees) {
+      expect(t.rect).toBeUndefined()
+      const off = (v: number) => Math.min(...Array.from({ length: ROAD_COUNT }, (_, k) => Math.abs(v - roadCenter(k))))
+      expect(Math.min(off(t.pos.x), off(t.pos.z))).toBeCloseTo(curbDist, 5)
+    }
+    for (const t of trees) for (const l of lamps) expect(Math.hypot(t.pos.x - l.pos.x, t.pos.z - l.pos.z)).toBeGreaterThan(2)
   })
 
   test('[C1-4] 至少 20 戶可拜訪住家，門牌全城不重複且格式為「○○路 N 號 F 樓」', () => {

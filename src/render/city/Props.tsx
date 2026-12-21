@@ -55,8 +55,8 @@ function layoutProps(props: readonly Prop[]): PropLayout {
         break
       case 'streetTree': {
         const scale = 0.85 + ((Math.abs(Math.round(x * 7 + z * 13)) % 4) * 0.1)
-        out.trunks.push({ x, y: 0, z, sx: 0.3, sy: 2.6 * scale, sz: 0.3 })
-        out.streetCrowns.push({ x, y: 2 * scale, z, sx: 2.6 * scale, sy: 3 * scale, sz: 2.6 * scale, rotY: x + z })
+        out.trunks.push({ x, y: 0, z, sx: 0.3, sy: 2.8 * scale, sz: 0.3 })
+        out.streetCrowns.push({ x, y: 2.3 * scale, z, sx: 3.5 * scale, sy: 3.3 * scale, sz: 3.5 * scale, rotY: x + z })
         break
       }
     }

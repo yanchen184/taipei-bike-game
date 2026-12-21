@@ -126,12 +126,14 @@ Codex 產圖這輪不能用（用量上限），目標稿改用手寫 HTML：[te
 |---|---|---|---|---|
 | 390 比賽 | 11/11（2026-12-21 HUD 放大後；改前 4/10） | ✅ | [diff-390-race.md](images/pixel-match/diff-390-race.md) | [compare-390-race.png](images/pixel-match/compare-390-race.png) |
 | 1440 比賽 | 8/8（2026-12-21 HUD 放大後；改前 0/8） | ✅ | [diff-1440-race.md](images/pixel-match/diff-1440-race.md) | [compare-1440-race.png](images/pixel-match/compare-1440-race.png) |
-| 390 成績表 | 0/3 | ✅ | [diff-390-results.md](images/pixel-match/diff-390-results.md) | [compare-390-results.png](images/pixel-match/compare-390-results.png) |
-| 1440 成績表 | 0/3 | ✅ | [diff-1440-results.md](images/pixel-match/diff-1440-results.md) | [compare-1440-results.png](images/pixel-match/compare-1440-results.png) |
+| 390 成績表 | 3/3（2026-12-22 放大後；改前 0/3） | ✅ | [diff-390-results.md](images/pixel-match/diff-390-results.md) | [compare-390-results.png](images/pixel-match/compare-390-results.png) |
+| 1440 成績表 | 3/3（2026-12-22 放大後；改前 0/3） | ✅ | [diff-1440-results.md](images/pixel-match/diff-1440-results.md) | [compare-1440-results.png](images/pixel-match/compare-1440-results.png) |
 
-差異都是尺寸與位置的取捨，版面結構一致：目標稿的面板、字、按鈕都比實作大（1440 資訊列寬 503 vs 327、成績卡 518 vs 416、按鈕 165 vs 96）；390 觸控按鈕目標在右側中段（y 262 起），實作在資訊列右邊（y 88 起）；1440「退出比賽」目標在 y 790，實作貼底 y 832。比賽畫面已照目標稿放大與移位（並排圖為目標稿｜改前｜改後）；成績表尚未調整。
+差異都是尺寸與位置的取捨，版面結構一致：目標稿的面板、字、按鈕都比實作大（1440 資訊列寬 503 vs 327、成績卡 518 vs 416、按鈕 165 vs 96）；390 觸控按鈕目標在右側中段（y 262 起），實作在資訊列右邊（y 88 起）；1440「退出比賽」目標在 y 790，實作貼底 y 832。比賽畫面與成績表都已照目標稿放大與移位（並排圖為目標稿｜改前｜改後）。成績表疊在觸控按鈕之上（z-20），兩顆按鈕 1440 為 168×48、390 為 156×44。
 
-比賽街景：人行道每 20 m 交錯放路燈與低多邊形行道樹（C1-11），騎樓公寓掛直式原創招牌（牙醫診所、補習班、五金行等），不用目標稿裡的真實商號。390×844 CPU×4 比賽 FPS：改前 15.8／11.2／21.1，改後 18.4／18.7／28.1；1440 比賽 60.2 不變。
+比賽街景：人行道每 20 m 放路燈，低多邊形行道樹每 10 m 一棵、離路緣 0.6 m（C1-11，2026-12-22 由每 20 m 加密），騎樓公寓掛直式原創招牌（牙醫診所、補習班、五金行等），不用目標稿裡的真實商號。390×844 CPU×4 比賽 FPS：改前 15.8／11.2／21.1，改後 18.4／18.7／28.1；1440 比賽 60.2 不變。
+
+行道樹加密前後（2026-12-22，同一台機器改前／改後交錯量，各 16 次）：390×844 CPU×4 比賽 FPS 改前平均 13.3（7.0–19.0），改後平均 12.8（8.7–17.2），差異在量測雜訊內；當晚機器負載較高，main 本身也低於 20 的門檻（Q3-2 未過）。行道樹是一個 InstancedMesh、20 面樹冠、無陰影。
 
 ## 正式站可玩性（S4，2026-12-21）
 
