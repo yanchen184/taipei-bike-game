@@ -142,6 +142,17 @@ Codex 產圖這輪不能用（用量上限），目標稿改用手寫 HTML：[te
 
 共 9 局（6 局單人、3 局線上）都到成績表。發現的問題：手機畫面的提示寫「按 E 上車」「召喚腳踏車 (B)」，手機沒有鍵盤，改成 D8-6。PR #7 上線後再跑一次，線上手機（390）畫面的房間面板蓋住「退出比賽」「回檢查點」和比賽資訊列，閒逛時也會蓋住右側按鈕，改成 D8-7。
 
+修正後正式站（`159b9af`）chromium 再跑 S4-1、S4-2：3 passed。截圖（帳號與暱稱欄已遮）：
+
+| 畫面 | 截圖 |
+|---|---|
+| 從大廳卡片進場的標題頁（1440） | [online-host-1440-01-title-from-card.png](images/live/online-host-1440-01-title-from-card.png) |
+| 單人城市（390） | [solo-390-02-city.png](images/live/solo-390-02-city.png) |
+| 單人成績表（1440） | [solo-1440-04-results.jpg](images/live/solo-1440-04-results.jpg) |
+| 線上比賽中（來賓 390，房間面板收起） | [online-guest-390-02-racing.png](images/live/online-guest-390-02-racing.png) |
+| 線上成績表（來賓 390） | [online-guest-390-03-results.png](images/live/online-guest-390-03-results.png) |
+| 線上成績表（房主 1440） | [online-host-1440-03-results.jpg](images/live/online-host-1440-03-results.jpg) |
+
 ## 回報的問題：第一場比賽計時 95 秒
 
 線上（main `c5d5a4c`）用三種情境重現：剛進遊戲直接開賽、在城市逛 2 分鐘後開賽、整備站停 60 秒再出發。三場的計時都從倒數結束起算，與實際經過時間一致，沒有重現。計時取 `(自己完成時間 ?? 現在) − 開跑時間`，開跑時間由整備結束（`meta.ready`）決定，邏輯沒有改。
