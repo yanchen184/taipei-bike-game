@@ -40,6 +40,9 @@ const MRT_HEIGHT = 9
 const PILLAR_SIZE = 1.2
 const PILLAR_SPACING = 12
 const LAMP_SPACING = 20
+/** 行道樹間距與樹幹離路緣的距離（公尺） */
+export const STREET_TREE_SPACING = 10
+export const STREET_TREE_CURB_GAP = 0.6
 
 /** 由北到南 */
 const EW_ROAD_NAMES = ['市民大道', '忠孝東路', '仁愛路', '信義路', '和平東路']
@@ -247,16 +250,17 @@ function placeProps(block: Block, rng: Rng, kinds: { kind: Prop['kind']; w: numb
   return props
 }
 
-function buildSidewalkProps(blocks: Block[], kind: 'lamp' | 'streetTree', offset: number): Prop[] {
+/** inset：離街廓邊緣（人行道內側）的距離，SIDEWALK 即路緣 */
+function buildSidewalkProps(blocks: Block[], kind: 'lamp' | 'streetTree', offset: number, spacing: number, inset: number): Prop[] {
   const out: Prop[] = []
   for (const block of blocks) {
     const b = block.rect
-    for (let a = offset; a < BLOCK_SIZE; a += LAMP_SPACING) {
+    for (let a = offset; a < BLOCK_SIZE; a += spacing) {
       const spots: [Vec2, number][] = [
-        [{ x: b.minX + a, z: b.minZ - SIDEWALK / 2 }, SIDE_HEADING.n],
-        [{ x: b.minX + a, z: b.maxZ + SIDEWALK / 2 }, SIDE_HEADING.s],
-        [{ x: b.minX - SIDEWALK / 2, z: b.minZ + a }, SIDE_HEADING.w],
-        [{ x: b.maxX + SIDEWALK / 2, z: b.minZ + a }, SIDE_HEADING.e],
+        [{ x: b.minX + a, z: b.minZ - inset }, SIDE_HEADING.n],
+        [{ x: b.minX + a, z: b.maxZ + inset }, SIDE_HEADING.s],
+        [{ x: b.minX - inset, z: b.minZ + a }, SIDE_HEADING.w],
+        [{ x: b.maxX + inset, z: b.minZ + a }, SIDE_HEADING.e],
       ]
       for (const [pos, heading] of spots) out.push({ id: `${kind}${out.length}`, kind, pos, heading })
     }
@@ -349,8 +353,8 @@ export function generateCity(seed: number): CityMap {
       props.push(...placeProps(block, rng, [{ kind: 'tree', w: 0.8, d: 0.8, count: 8 }], [footprint]))
     }
   }
-  props.push(...buildSidewalkProps(blocks, 'lamp', LAMP_SPACING / 2))
-  props.push(...buildSidewalkProps(blocks, 'streetTree', LAMP_SPACING))
+  props.push(...buildSidewalkProps(blocks, 'lamp', LAMP_SPACING / 2, LAMP_SPACING, SIDEWALK / 2))
+  props.push(...buildSidewalkProps(blocks, 'streetTree', STREET_TREE_SPACING / 2, STREET_TREE_SPACING, SIDEWALK - STREET_TREE_CURB_GAP))
 
   const mrt = buildMrt()
   const signs = buildSigns(roads, intersections, blocks)

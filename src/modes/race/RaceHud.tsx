@@ -16,37 +16,39 @@ const TURN_LABEL: Record<TurnKind, string> = { left: '左轉', right: '右轉', 
 const TURN_ICON: Record<TurnKind, string> = { left: '↰', right: '↱', straight: '↑', finish: '🏁' }
 
 const BUTTON_BASE = 'pointer-events-auto min-h-11 rounded-lg py-2 font-bold shadow transition active:scale-[0.97]'
-const BUTTON = `${BUTTON_BASE} px-4`
 
+const RESULT_BUTTON = 'pointer-events-auto min-h-11 flex-1 rounded-xl py-2 text-xl font-bold shadow transition active:scale-[0.97] sm:w-40 sm:flex-none lg:w-[10.5rem] lg:text-2xl'
+
+/** 直立手機貼在資訊列下方，橫放與桌機置中；z-20 蓋過觸控按鈕，成績表按鈕不被遮住 */
 function Results({ rows, host, controller }: { rows: readonly ResultRow[]; host: boolean; controller: RaceController }) {
   return (
     <div
       data-testid="race-results"
-      className="absolute left-1/2 top-1/2 w-[26rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white/95 p-5 text-stone-800 shadow-xl"
+      className="absolute left-1/2 top-48 z-20 w-[22rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-3xl bg-white/95 px-4 pb-4 pt-3 text-stone-900 shadow-2xl sm:top-1/2 sm:-translate-y-1/2 lg:w-[32.5rem] lg:px-5 lg:pb-5"
     >
-      <h2 className="mb-3 text-center text-xl font-black">比賽結果</h2>
+      <h2 className="mb-2 text-center text-4xl font-black lg:mb-3">比賽結果</h2>
       <table className="w-full text-left">
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id} data-testid="race-result-row" className="border-t border-stone-200">
-              <td className="py-1 pr-2 font-bold tabular-nums">{r.rank}</td>
-              <td className="py-1">
-                <span className="block">{r.name}</span>
-                <span data-testid="race-result-build" className="block text-xs text-stone-500">
+            <tr key={r.id} data-testid="race-result-row" className="border-t border-stone-300">
+              <td className="w-10 py-1.5 pl-1 lg:py-2 text-3xl font-black tabular-nums">{r.rank}</td>
+              <td className="py-1.5 lg:py-2">
+                <span className="block text-2xl font-bold leading-tight">{r.name}</span>
+                <span data-testid="race-result-build" className="block text-xs text-stone-600 sm:text-sm lg:text-base">
                   {r.build ?? '—'}
                 </span>
               </td>
-              <td className="py-1 text-right tabular-nums">{r.time === null ? '未完成' : formatRaceTime(r.time)}</td>
+              <td className="whitespace-nowrap py-1.5 pr-1 text-right lg:py-2 align-top text-2xl font-bold tabular-nums">{r.time === null ? '未完成' : formatRaceTime(r.time)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <div className="mt-4 flex justify-center gap-3">
-        <button type="button" data-testid="race-back" className={`${BUTTON} bg-stone-200`} onClick={() => controller.leave()}>
+      <div className="mt-3 flex justify-center gap-2 border-t border-stone-300 pt-3 sm:gap-5">
+        <button type="button" data-testid="race-back" className={`${RESULT_BUTTON} bg-stone-500 text-white`} onClick={() => controller.leave()}>
           回到城市
         </button>
         {host && (
-          <button type="button" data-testid="race-again" className={`${BUTTON} bg-amber-400`} onClick={() => void controller.again()}>
+          <button type="button" data-testid="race-again" className={`${RESULT_BUTTON} bg-amber-400 text-stone-900`} onClick={() => void controller.again()}>
             再來一局
           </button>
         )}
