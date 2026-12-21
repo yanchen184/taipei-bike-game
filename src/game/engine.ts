@@ -364,10 +364,10 @@ export class GameEngine {
     let prompt: string | null = null
     let greet: string | null = null
     if (inside) {
-      if (canExitHome(p, inside.room)) prompt = '按 E 出門'
+      if (canExitHome(p, inside.room)) prompt = '出門'
       greet = greeting(inside.room, inside.home, p.pos)
     } else if (p.mode === 'walk') {
-      prompt = doorPrompt(p, this.city)?.text ?? (canEnterCar(p) ? '按 E 上車' : null)
+      prompt = doorPrompt(p, this.city)?.text ?? (canEnterCar(p) ? '上車' : null)
     }
     return {
       clock: formatClock(s.t),

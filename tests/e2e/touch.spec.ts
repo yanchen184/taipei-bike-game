@@ -28,6 +28,12 @@ test.describe('D8 觸控操作（桌機）', () => {
     await startSolo(page)
     await expect(page.getByTestId('touch-controls')).toHaveCount(0)
   })
+
+  test('[D8-6] 桌機的提示顯示鍵盤按鍵（E2E）', async ({ page }) => {
+    await startSolo(page)
+    await expect(page.getByTestId('prompt')).toHaveText('按 E 上車')
+    await expect(page.getByTestId('summon-bike')).toHaveText('召喚腳踏車 (B)')
+  })
 })
 
 test.describe('D8 觸控操作（手機）', () => {
@@ -64,6 +70,13 @@ test.describe('D8 觸控操作（手機）', () => {
     await page.evaluate(([x, z, h]) => window.__taipei!.teleport(x!, z!, h), [start.pos.x, start.pos.z, start.heading])
     await tap(cdp, page, 'touch-interact')
     await expect.poll(async () => (await snapshot(page)).player.mode).toBe('drive')
+  })
+
+  test('[D8-6] 觸控裝置的提示用右側按鈕名稱，不出現鍵盤按鍵（E2E）', async ({ page }, testInfo) => {
+    await startSolo(page)
+    await expect(page.getByTestId('prompt')).toHaveText('點「互動」上車')
+    await expect(page.getByTestId('summon-bike')).toHaveText('召喚腳踏車')
+    await page.screenshot({ path: testInfo.outputPath('d8-6-hints.png') })
   })
 
   test('[D8-5] 按鈕依狀態不同：步行、開車、騎車各自一組（E2E）', async ({ page }, testInfo) => {

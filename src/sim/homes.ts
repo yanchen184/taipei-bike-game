@@ -111,7 +111,7 @@ export function doorPrompt(state: PlayerState, city: CityMap): DoorPrompt | null
       bestDist = d
     }
   }
-  return best ? { home: best, text: `按 E 拜訪 ${best.address}` } : null
+  return best ? { home: best, text: `拜訪 ${best.address}` } : null
 }
 
 export function enterHome(state: PlayerState, city: CityMap): PlayerState | null {
