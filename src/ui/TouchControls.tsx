@@ -1,5 +1,6 @@
 import { useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react'
 import { useEngine, useHudField } from '../game/EngineContext'
+import { useOnline } from '../game/OnlineContext'
 import type { Action } from '../game/engine'
 import { NO_TOUCH, stickAxes, type Keyboard } from '../game/input'
 
@@ -137,21 +138,34 @@ function ActionButton({ spec, keyboard }: { spec: ButtonSpec; keyboard: Keyboard
   )
 }
 
-/** 觸控裝置的搖桿與動作按鈕；桌機不渲染 */
-export function TouchControls({ keyboard, racing }: { keyboard: Keyboard; racing: boolean }) {
+/** 觸控裝置的搖桿；桌機不渲染 */
+export function TouchControls({ keyboard }: { keyboard: Keyboard }) {
   const coarse = useCoarsePointer()
-  const mode = useHudField('mode')
   if (!coarse) return null
   return (
     <div data-testid="touch-controls" className="pointer-events-none absolute inset-0">
       <div className="pointer-events-auto">
         <Joystick keyboard={keyboard} />
       </div>
-      <div className="pointer-events-auto absolute right-3 top-[5.5rem] flex flex-col gap-2">
-        {buttonsFor(racing, mode).map((spec) => (
-          <ActionButton key={spec.testId} spec={spec} keyboard={keyboard} />
-        ))}
-      </div>
+    </div>
+  )
+}
+
+/**
+ * 觸控裝置右側的動作按鈕，放在右上欄位裡、房間面板下面；桌機不渲染。
+ * 手機比賽時房間面板收起、右上是「退出比賽」，所以按鈕往下留一個按鈕的高度。
+ */
+export function TouchButtons({ keyboard, racing }: { keyboard: Keyboard; racing: boolean }) {
+  const coarse = useCoarsePointer()
+  const mode = useHudField('mode')
+  const online = useOnline()
+  if (!coarse) return null
+  const offset = online ? (racing ? 'mt-[4.5rem] sm:mt-0' : '') : 'mt-[4.5rem]'
+  return (
+    <div className={`pointer-events-auto flex flex-col gap-2 ${offset}`}>
+      {buttonsFor(racing, mode).map((spec) => (
+        <ActionButton key={spec.testId} spec={spec} keyboard={keyboard} />
+      ))}
     </div>
   )
 }

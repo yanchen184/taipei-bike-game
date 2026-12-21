@@ -1,13 +1,15 @@
 import { useOnline, useRoomError, useRoster } from '../game/OnlineContext'
 
-/** 連線時右上角顯示房號與房內玩家 */
-export function RoomPanel() {
+/** 連線時右上角顯示房號與房內玩家；手機比賽時收起，讓出「退出比賽」與比賽資訊列的位置 */
+export function RoomPanel({ racing }: { racing: boolean }) {
   const online = useOnline()
   const roster = useRoster(online)
   const error = useRoomError(online)
   if (!online) return null
   return (
-    <div className="pointer-events-none absolute right-4 top-4 w-48 space-y-2 rounded-xl bg-black/55 px-4 py-3 text-white">
+    <div data-testid="room-panel"
+      className={`pointer-events-none w-48 space-y-2 ${racing ? 'hidden sm:block' : ''} rounded-xl bg-black/55 px-4 py-3 text-white`}
+    >
       <div className="text-sm text-white/80">
         房號 <span data-testid="room-code" className="ml-1 text-xl font-black tracking-widest text-amber-300">{online.link.code}</span>
       </div>
