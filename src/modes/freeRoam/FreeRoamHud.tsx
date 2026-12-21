@@ -1,17 +1,20 @@
 import { useState } from 'react'
 import { useEngine, useHud } from '../../game/EngineContext'
 import { Shop } from './Shop'
+import { interactHint, summonLabel } from '../../ui/controlHints'
+import { useCoarsePointer } from '../../ui/TouchControls'
 
 export function FreeRoamHud() {
   const engine = useEngine()
   const hud = useHud()
   const [shopOpen, setShopOpen] = useState(false)
+  const touch = useCoarsePointer()
   const canSummon = hud.mode !== 'drive' && hud.homeId === null
   return (
     <>
       {hud.prompt && (
         <div data-testid="prompt" className="absolute bottom-[13rem] left-1/2 sm:bottom-28 -translate-x-1/2 rounded-lg bg-black/70 px-4 py-2 text-lg text-white">
-          {hud.prompt}
+          {interactHint(hud.prompt, touch)}
         </div>
       )}
       {hud.greeting && (
@@ -38,7 +41,7 @@ export function FreeRoamHud() {
             e.currentTarget.blur()
           }}
         >
-          召喚腳踏車 (B)
+          {summonLabel(touch)}
         </button>
       </div>
       {shopOpen && <Shop onClose={() => setShopOpen(false)} />}

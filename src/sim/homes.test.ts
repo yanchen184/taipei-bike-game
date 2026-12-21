@@ -30,7 +30,7 @@ describe('H1 進門', () => {
     expect(DOOR_DISTANCE).toBe(2)
     const near = doorPrompt(at(offsetFromDoor(home, 1.9)), city)
     expect(near?.home.id).toBe(home.id)
-    expect(near?.text).toBe(`按 E 拜訪 ${home.address}`)
+    expect(near?.text).toBe(`拜訪 ${home.address}`)
     expect(doorPrompt(at(offsetFromDoor(home, 2.1)), city)?.home.id).not.toBe(home.id)
   })
 

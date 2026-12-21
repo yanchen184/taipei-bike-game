@@ -112,8 +112,34 @@ Codex 產圖這輪不能用（用量上限），目標稿改用手寫 HTML：[te
 | 搖桿 | 左半邊下方 60% 任一處按下，搖桿出現在手指下；半徑 56 px、死區 15%、步行推到 90% 以上跑步 | D8-1（單元）、D8-4（Pixel 5 + CDP 真觸控事件，角色移動 > 1 m） |
 | 與鍵盤並存 | 觸控與按鍵的軸相加後限制在 -1..1；失去焦點一起清掉 | D8-2 |
 | 動作按鈕 | 右側一欄 56 px 圓鈕（≥ 44 px），依狀態換一組；按下即觸發、`active:scale-95` 回饋；手煞車按住生效 | D8-3、D8-5（互動上車、喇叭計數 +1、下車、騎車後換成召喚） |
+| 提示文字 | 觸控裝置寫按鈕名稱：「點「互動」上車」「召喚腳踏車」「點手冊外的地方關閉」；桌機照舊寫「按 E 上車」「召喚腳踏車 (B)」「按 M 或 Esc 關閉」（`src/ui/controlHints.ts`） | D8-6（單元＋Pixel 5 E2E） |
 
 截圖（393×851，Pixel 5）：[步行搖桿](images/touch/393-walk-stick.png)、[開車](images/touch/393-drive.png)、[騎車](images/touch/393-bike.png)。按鈕在右側 5.5rem 起往下排，不蓋左上狀態卡、左下比賽面板與右下速度。
+
+## Pixel-match（比賽畫面、成績表，2026-12-21）
+
+目標稿用 Codex 產圖：[target-390-race](images/pixel-match/target-390-race.png)、[target-1440-race](images/pixel-match/target-1440-race.png)、[target-390-results](images/pixel-match/target-390-results.png)、[target-1440-results](images/pixel-match/target-1440-results.png)。目標框是從圖上偵測暗色／白色面板邊緣量出、再縮到視窗尺寸，誤差比 HTML 目標稿大，所以容差放寬到 ±24 px。`tests/manual/pixel-race.spec.ts` 開一局單人 2 台 AI，量比賽 HUD 與成績表；元件不存在、超出畫面或互相重疊才算失敗。
+
+| 畫面 | ±24 px 內 | 結構（存在、不出界、不重疊） | 差異表 | 並排圖 |
+|---|---|---|---|---|
+| 390 比賽 | 4/10 | ✅ | [diff-390-race.md](images/pixel-match/diff-390-race.md) | [compare-390-race.png](images/pixel-match/compare-390-race.png) |
+| 1440 比賽 | 0/8 | ✅ | [diff-1440-race.md](images/pixel-match/diff-1440-race.md) | [compare-1440-race.png](images/pixel-match/compare-1440-race.png) |
+| 390 成績表 | 0/3 | ✅ | [diff-390-results.md](images/pixel-match/diff-390-results.md) | [compare-390-results.png](images/pixel-match/compare-390-results.png) |
+| 1440 成績表 | 0/3 | ✅ | [diff-1440-results.md](images/pixel-match/diff-1440-results.md) | [compare-1440-results.png](images/pixel-match/compare-1440-results.png) |
+
+差異都是尺寸與位置的取捨，版面結構一致：目標稿的面板、字、按鈕都比實作大（1440 資訊列寬 503 vs 327、成績卡 518 vs 416、按鈕 165 vs 96）；390 觸控按鈕目標在右側中段（y 262 起），實作在資訊列右邊（y 88 起）；1440「退出比賽」目標在 y 790，實作貼底 y 832。這些是美術方向，沒有改，等尊上決定。
+
+## 正式站可玩性（S4，2026-12-21）
+
+正式站 `<meta name="commit">` 與 main 相同。`tests/live/card.spec.ts` 從 game.yanchen.app 大廳卡片進入（新分頁），單人 2 台 AI 跑到成績表（1440、390 觸控各一次），線上用兩個大廳驗收帳號開房對戰（房主 1440、加入者 390），兩邊成績表一致。帳號檔由 `LIVE_ACCOUNTS_FILE` 指定，不在 repo；截圖遮住帳號區與暱稱欄。
+
+| 引擎 | 單人 1440 | 單人 390 | 線上對戰 | console／頁面錯誤／失敗請求 |
+|---|---|---|---|---|
+| chromium | ✅ | ✅ | ✅ | 0 |
+| firefox | ✅ | ✅ | ✅（第一次 Playwright 寫 trace zip 失敗，遊戲本身已跑到成績表；重跑通過） | 0 |
+| webkit | ✅ | ✅ | ✅ | 0 |
+
+共 9 局（6 局單人、3 局線上）都到成績表。發現的問題：手機畫面的提示寫「按 E 上車」「召喚腳踏車 (B)」，手機沒有鍵盤，改成 D8-6。
 
 ## 回報的問題：第一場比賽計時 95 秒
 
@@ -127,6 +153,7 @@ Codex 產圖這輪不能用（用量上限），目標稿改用手寫 HTML：[te
 
 | 項目 | 原因 |
 |---|---|
-| 新的 pixel-match 目標稿（觸控按鈕、比賽 HUD） | 目標稿要用 Codex 產圖，12/14 前不能用；觸控版面先以 E2E 截圖人工檢查 |
+| 比賽 HUD、成績表照目標稿調尺寸 | 美術方向，等尊上決定（見「Pixel-match（比賽畫面、成績表）」） |
+| 真手機、音效 | 只用 Playwright 模擬 Pixel 5 觸控；沒有在實機上玩，也沒有聽音效 |
 | L5 人工凍結的重播 | 需要尊上親自玩一場並認可「這場手感對」再凍結；本輪沒有這個輸入 |
 | 深連結回到比賽、卡牌圖、棄石按鈕 | 從其他遊戲的清單抄來的項目，台北狂騎沒有這些功能，不適用 |

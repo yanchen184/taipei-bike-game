@@ -1,9 +1,12 @@
 import { useEngine, useHud } from '../game/EngineContext'
+import { bookCloseHint } from './controlHints'
+import { useCoarsePointer } from './TouchControls'
 
 /** 拜訪手冊：已拜訪 x / 全部，以及全部門牌（已拜訪的蓋章） */
 export function StampBook() {
   const engine = useEngine()
   const hud = useHud()
+  const touch = useCoarsePointer()
   if (!hud.bookOpen) return null
   const visited = new Set(engine.state.save.visited)
   const homes = engine.city.homes
@@ -31,7 +34,7 @@ export function StampBook() {
             )
           })}
         </ul>
-        <p className="mt-4 text-center text-sm text-stone-500">按 M 或 Esc 關閉</p>
+        <p className="mt-4 text-center text-sm text-stone-500">{bookCloseHint(touch)}</p>
       </section>
     </div>
   )
