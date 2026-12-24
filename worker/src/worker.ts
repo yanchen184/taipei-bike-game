@@ -3,6 +3,7 @@
  * 轉給 Durable Object 的是新建的請求，只帶驗證過的帳號，不帶用戶端的標頭。
  */
 import { createApp, handleAccountRequest } from './api'
+import { handleBenchRequest } from './bench'
 import { createLobbyVerifier, type LobbyAccount } from './lobbyTicket'
 
 const ACCOUNT_HEADER = 'x-lobby-account'
@@ -11,10 +12,16 @@ interface DurableObjectStubLike {
   fetch(request: Request): Promise<Response>
 }
 
+interface DurableObjectNamespaceLike {
+  idFromName(name: string): unknown
+  get(id: unknown): DurableObjectStubLike
+}
+
 export interface Env {
   LOBBY_ORIGIN: string
   ALLOWED_ORIGINS: string
-  PLAYERS: { idFromName(name: string): unknown; get(id: unknown): DurableObjectStubLike }
+  PLAYERS: DurableObjectNamespaceLike
+  BENCH: DurableObjectNamespaceLike
 }
 
 let cached: { key: string; app: (request: Request) => Promise<Response> } | null = null
@@ -27,7 +34,7 @@ function appFor(env: Env) {
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean)
-  const app = createApp({ verify, allowedOrigins, dispatch: (account, request) => forwardToPlayer(env, account, request) })
+  const app = createApp({ verify, allowedOrigins, dispatch: (account, request) => forwardToPlayer(env, account, request), bench: (request) => forwardToBench(env, request) })
   cached = { key, app }
   return app
 }
@@ -43,6 +50,13 @@ export async function forwardToPlayer(env: Env, account: LobbyAccount, request: 
   const init: RequestInit = { method: request.method, headers }
   if (request.method !== 'GET' && request.method !== 'HEAD') init.body = await request.text()
   return stub.fetch(new Request(request.url, init))
+}
+
+/** 所有量測存在同一個實例；只轉方法與內容，不帶用戶端的標頭與 IP */
+async function forwardToBench(env: Env, request: Request): Promise<Response> {
+  const init: RequestInit = { method: request.method }
+  if (request.method === 'POST') init.body = await request.text()
+  return env.BENCH.get(env.BENCH.idFromName('all')).fetch(new Request(request.url, init))
 }
 
 export default {
@@ -62,5 +76,14 @@ export class PlayerStore {
   fetch(request: Request): Promise<Response> {
     const account = decodeAccount(request.headers.get(ACCOUNT_HEADER) ?? '')
     return handleAccountRequest(account, request, this.state.storage)
+  }
+}
+
+/** 效能量測結果 */
+export class BenchStore {
+  constructor(private readonly state: DurableObjectStateLike) {}
+
+  fetch(request: Request): Promise<Response> {
+    return handleBenchRequest(request, this.state.storage)
   }
 }

@@ -64,6 +64,7 @@ export function fakeCloud() {
   }
   const app = createApp({
     verify,
+    bench: () => Promise.resolve(new Response(null, { status: 404 })),
     allowedOrigins: [GAME_ORIGIN],
     dispatch: (account, request) => handleAccountRequest(account, request, storageOf(account.id)),
   })
