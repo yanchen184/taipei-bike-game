@@ -144,7 +144,7 @@ test('寫實街景：線上房間兩個分頁對騎一局', async ({ page, conte
   const errors: string[] = []
   for (const p of [page, guest]) p.on('pageerror', (e) => errors.push(e.message))
   try {
-    await joinRoom(guest, '乙', await createRoom(page, '甲'))
+    await joinRoom(guest, '來賓', await createRoom(page, '房主'))
     for (const p of [page, guest]) {
       await expect(p.getByTestId('room-player')).toHaveCount(2)
       await p.waitForFunction(() => window.__taipei?.hasObject('realistic-street'), null, { timeout: 60_000 })
