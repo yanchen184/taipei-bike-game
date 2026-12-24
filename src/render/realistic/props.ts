@@ -1,31 +1,22 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { CityMap, Side, Vec2 } from '../../sim/types'
+import { OUTWARD } from '../../sim/parked'
+import type { CityMap, Parked, Side, Vec2 } from '../../sim/types'
 import { SIDEWALK_HEIGHT } from '../city/heights'
 import { glow } from '../materials'
-import type { Trial } from './context'
-import { CAR_MODELS, FAR_DISTANCE } from './vehicles'
-import { OUTWARD, frontagePoint, type Frontage } from './zone'
+import type { RealisticKit } from './context'
+import { TIER_SPECS, type TierSpec } from './quality'
+import { CAR_MODELS } from './vehicles'
 
 export const CAR_COLORS = ['#e9e9e6', '#24262a', '#a9adb1', '#7d1a1c', '#23446e', '#e9e9e6', '#5a5f63'] as const
 export const SCOOTER_COLORS = ['#b52a2a', '#e8e8e4', '#23262b', '#2f6ea8', '#7f8a90', '#d8c9a0'] as const
 export const TAXI_YELLOW = '#f2b705'
 
-/** 停在路緣上：靠騎樓那側的輪子在人行道、另一側在馬路 */
-const PARKED = { along: [20, 40], out: 1.4, roll: -0.1, lift: SIDEWALK_HEIGHT / 2 } as const
-/** 機車格：與行道樹、路燈錯開的位置，每排的台數 */
-const SCOOTER_ROWS = [{ along: 6.3, count: 4 }, { along: 11.2, count: 4 }, { along: 46.4, count: 4 }, { along: 51.2, count: 4 }] as const
-const SCOOTER_GAP = 0.78
-const SCOOTER_OUT = 0.95
-const CART_ALONG = 27.5
-const BOX_ALONG = 36.8
 const LAMP = { height: 6.2, arm: 1.6 } as const
 const TREE_SCALE = 0.68
 /** 有店面的一側每兩棵行道樹種一棵，招牌才看得到 */
 const TREE_SPACING = 20
 
-/** 離玩家超過這個距離（m）的物件不畫 */
-const PROP_DISTANCE = 190
 /** 玩家移動超過這個距離（m）才重新挑選要畫的物件 */
 const REFRESH_STEP = 5
 
@@ -86,13 +77,13 @@ export class PropField {
   private readonly fields: { items: { matrix: THREE.Matrix4; color: THREE.Color; x: number; z: number }[]; levels: Level[] }[]
   private at: Vec2 | null = null
 
-  constructor(kinds: ReadonlyMap<string, Kind>) {
+  constructor(kinds: ReadonlyMap<string, Kind>, { near, far }: Pick<TierSpec, 'near' | 'far'>) {
     this.fields = [...kinds].map(([name, kind]) => ({
       items: kind.items.map(({ matrix, color }) => ({ matrix, color: new THREE.Color(color ?? '#ffffff'), x: matrix.elements[12]!, z: matrix.elements[14]! })),
       levels:
         kind.far === kind.geometry
-          ? [createLevel(name, kind.geometry, kind, 0, PROP_DISTANCE)]
-          : [createLevel(name, kind.geometry, kind, 0, FAR_DISTANCE), createLevel(`${name}-far`, kind.far, kind, FAR_DISTANCE, PROP_DISTANCE)],
+          ? [createLevel(name, kind.geometry, kind, 0, far)]
+          : [createLevel(name, kind.geometry, kind, 0, near), createLevel(`${name}-far`, kind.far, kind, near, far)],
     }))
     this.meshes = this.fields.flatMap((f) => f.levels.map((l) => l.mesh))
   }
@@ -157,11 +148,7 @@ function sideOf(p: Vec2, rect: { minX: number; minZ: number; maxX: number; maxZ:
   return gaps.reduce((a, b) => (b[1] < a[1] ? b : a))[0]
 }
 
-const lampPost = new THREE.MeshStandardMaterial({ name: 'realistic-lamp', color: '#7d8486', metalness: 0.6, roughness: 0.45 })
-const playground = new THREE.MeshStandardMaterial({ name: 'realistic-slide', color: '#c8452f', roughness: 0.5 })
-const benchWood = new THREE.MeshStandardMaterial({ name: 'realistic-bench', color: '#7a5636', roughness: 0.8 })
-
-function addCityProps(out: Collection, city: CityMap, { zone, assets, materials }: Trial): void {
+function addCityProps(out: Collection, city: CityMap, { assets, materials }: RealisticKit): void {
   const lamp = lampGeometry()
   const bench = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
   const slide = slideGeometry()
@@ -170,7 +157,7 @@ function addCityProps(out: Collection, city: CityMap, { zone, assets, materials 
   const wood = mergeGeometries([trunk, branches])
   const shopfronts = new Set(city.buildings.map((b) => `${b.id.slice(1).split('-').slice(0, 2).join('-')}-${b.facing}`))
   for (const p of city.props) {
-    const block = zone.blocks.find(({ rect: r }) => p.pos.x > r.minX - 3 && p.pos.x < r.maxX + 3 && p.pos.z > r.minZ - 3 && p.pos.z < r.maxZ + 3)
+    const block = city.blocks.find(({ rect: r }) => p.pos.x > r.minX - 3 && p.pos.x < r.maxX + 3 && p.pos.z > r.minZ - 3 && p.pos.z < r.maxZ + 3)
     if (!block) continue
     const side = sideOf(p.pos, block.rect)
     const luck = roll(p.pos.x, p.pos.z)
@@ -183,47 +170,43 @@ function addCityProps(out: Collection, city: CityMap, { zone, assets, materials 
       out.add('tree-wood', wood, materials.bark, { matrix }, trunk)
     } else if (p.kind === 'lamp') {
       const matrix = place(p.pos, SIDEWALK_HEIGHT, OUTWARD[side])
-      out.add('lamp-post', lamp.post, lampPost, { matrix })
+      out.add('lamp-post', lamp.post, materials.lamp, { matrix })
       out.add('lamp-head', lamp.head, glow.lampHead, { matrix })
     } else if (p.rect) {
       const { minX, minZ, maxX, maxZ } = p.rect
       const isSlide = p.kind === 'slide'
-      out.add(p.kind, isSlide ? slide : bench, isSlide ? playground : benchWood, { matrix: place(p.pos, SIDEWALK_HEIGHT, 0, 0, [maxX - minX, isSlide ? 2.4 : 0.5, maxZ - minZ]) })
+      out.add(p.kind, isSlide ? slide : bench, isSlide ? materials.slide : materials.bench, { matrix: place(p.pos, SIDEWALK_HEIGHT, 0, 0, [maxX - minX, isSlide ? 2.4 : 0.5, maxZ - minZ]) })
     }
   }
 }
 
-/** 路邊違停汽車、整排機車、攤販與變電箱 */
-function addStreetLife(out: Collection, f: Frontage, { assets: { models }, vehicles }: Trial): void {
-  const outward = OUTWARD[f.side]
-  const still = (id: 'food-cart' | 'electric-box', matrix: THREE.Matrix4) => {
-    const { geometry, material } = models[id].get('rest')!
-    out.add(id, geometry, material, { matrix })
-  }
-  const seed = f.block.i * 7 + f.block.j * 13 + outward
-  PARKED.along.forEach((along, k) => {
-    const luck = roll(seed, k)
-    if (luck < 0.15) return
-    const id = CAR_MODELS[Math.floor(luck * 97) % CAR_MODELS.length]!
+/** 腳下的柔邊陰影：只有不畫即時陰影的畫質才放 */
+const CAR_BLOB = new THREE.PlaneGeometry(5.2, 2.6).rotateX(-Math.PI / 2).translate(0, 0.02, 0).rotateY(Math.PI / 2)
+const SCOOTER_BLOB = new THREE.PlaneGeometry(1.1, 2.2).rotateX(-Math.PI / 2).translate(0, 0.02, 0)
+
+/** 路邊停放的汽車、機車、攤販車與變電箱；位置與碰撞範圍由 sim/parked.ts 決定 */
+function addParked(out: Collection, { kind, pos, heading, luck }: Parked, { assets: { models }, vehicles, materials, tier }: RealisticKit): void {
+  const blobs = TIER_SPECS[tier].shadow === 0
+  if (kind === 'car') {
+    const { near, far, material } = vehicles[CAR_MODELS[Math.floor(luck * 97) % CAR_MODELS.length]!]
     const color = luck > 0.85 ? TAXI_YELLOW : CAR_COLORS[Math.floor(luck * 613) % CAR_COLORS.length]!
-    out.add(id, vehicles[id].near, vehicles[id].material, { matrix: place(frontagePoint(f, along, PARKED.out), PARKED.lift, outward - Math.PI / 2 + (luck - 0.5) * 0.06, PARKED.roll), color }, vehicles[id].far)
-  })
-  for (const row of SCOOTER_ROWS) {
-    for (let k = 0; k < row.count; k++) {
-      const p = frontagePoint(f, row.along + k * SCOOTER_GAP, SCOOTER_OUT)
-      const luck = roll(p.x, p.z)
-      if (luck < 0.12) continue
-      const matrix = place(p, SIDEWALK_HEIGHT, outward + (luck - 0.5) * 0.22, 0.09)
-      out.add('scooter', vehicles.scooter.near, vehicles.scooter.material, { matrix, color: SCOOTER_COLORS[Math.floor(luck * 331) % SCOOTER_COLORS.length]! }, vehicles.scooter.far)
-    }
+    const matrix = place(pos, SIDEWALK_HEIGHT, heading + (luck - 0.5) * 0.06)
+    out.add(CAR_MODELS[Math.floor(luck * 97) % CAR_MODELS.length]!, near, material, { matrix, color }, far)
+    if (blobs) out.add('car-blob', CAR_BLOB, materials.blob, { matrix })
+  } else if (kind === 'scooter') {
+    const { near, far, material } = vehicles.scooter
+    const matrix = place(pos, SIDEWALK_HEIGHT, heading + (luck - 0.5) * 0.2, 0.09)
+    out.add('scooter', near, material, { matrix, color: SCOOTER_COLORS[Math.floor(luck * 331) % SCOOTER_COLORS.length]! }, far)
+    if (blobs) out.add('scooter-blob', SCOOTER_BLOB, materials.blob, { matrix: place(pos, SIDEWALK_HEIGHT, heading) })
+  } else {
+    const [id, material] = kind === 'cart' ? (['food-cart', materials.foodCart] as const) : (['electric-box', materials.electricBox] as const)
+    out.add(id, models[id].get('rest')!.geometry, material, { matrix: place(pos, SIDEWALK_HEIGHT, heading) })
   }
-  if (f.segment % 2 === 0) still('food-cart', place(frontagePoint(f, CART_ALONG, 0.85), SIDEWALK_HEIGHT, outward))
-  if (f.segment % 3 !== 2) still('electric-box', place(frontagePoint(f, BOX_ALONG, 0.3), SIDEWALK_HEIGHT, outward))
 }
 
-export function buildProps(city: CityMap, trial: Trial): PropField {
+export function buildProps(city: CityMap, kit: RealisticKit): PropField {
   const out = new Collection()
-  addCityProps(out, city, trial)
-  trial.zone.frontages.forEach((f) => addStreetLife(out, f, trial))
-  return new PropField(out.kinds)
+  addCityProps(out, city, kit)
+  city.parked.forEach((p) => addParked(out, p, kit))
+  return new PropField(out.kinds, TIER_SPECS[kit.tier])
 }

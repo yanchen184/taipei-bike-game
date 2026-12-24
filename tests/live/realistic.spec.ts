@@ -112,11 +112,10 @@ async function rideCourse(page: Page, controls: Controls): Promise<void> {
   }
 }
 
-test('寫實街景：開啟開關後單人從起點真的騎到終點', async ({ page, isMobile }, testInfo) => {
+test('寫實街景：單人從起點真的騎到終點', async ({ page, isMobile }, testInfo) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('./?debug=1')
-  await page.getByTestId('realistic-toggle').check()
   await page.getByTestId('name-input').fill('寫實試騎')
   await page.getByTestId('start-solo').click()
   await page.waitForFunction(() => window.__taipei?.hasObject('realistic-street'), null, { timeout: 60_000 })

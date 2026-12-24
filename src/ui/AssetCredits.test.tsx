@@ -32,11 +32,11 @@ test('素材來源頁列出每件 CC BY 作品的作者與授權連結，關閉�
   expect(screen.queryByTestId('asset-credits')).toBeNull()
 })
 
-test('勾選寫實街景會寫進網址，取消後移除', () => {
+test('寫實街景預設開啟：取消勾選會寫進網址，再勾選就移除', () => {
   const toggle = screen.getByTestId('realistic-toggle') as HTMLInputElement
-  expect(toggle.checked).toBe(false)
+  expect(toggle.checked).toBe(true)
   fireEvent.click(toggle)
-  expect(window.location.search).toBe('?realistic=1')
+  expect(window.location.search).toBe('?realistic=0')
   fireEvent.click(toggle)
   expect(window.location.search).toBe('')
 })

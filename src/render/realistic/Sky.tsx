@@ -6,13 +6,16 @@ import { gameHour, isNight } from '../../sim/clock'
 import { duskness } from '../Atmosphere'
 import { daylight } from '../daylight'
 import { setNightGlow } from '../materials'
-import { useTrialKit, type Trial } from './context'
+import { useRealisticKit, type RealisticKit } from './context'
+import { TIER_SPECS } from './quality'
 
 /** 天空照片裡太陽的方位（仰角 48°） */
 const SUN = new THREE.Vector3(0.553, 0.743, 0.376).normalize()
 const SUN_DISTANCE = 160
 /** 陰影貼圖涵蓋玩家前後左右的範圍；玩家移動超過 STEP 才重畫一次 */
-const SHADOW = { reach: 62, step: 9, large: 2048, small: 1024, smallScreen: 600 } as const
+const SHADOW = { reach: 62, step: 9, small: 1024, smallScreen: 600 } as const
+/** 低畫質沒有環境貼圖，白天改用這個強度的天光 */
+const FLAT_AMBIENT = 2.6
 const DAY_HAZE = new THREE.Color('#c3d0da')
 const DUSK_HAZE = new THREE.Color('#d9a27c')
 const NIGHT_HAZE = new THREE.Color('#141b2b')
@@ -61,7 +64,7 @@ function createDome(map: THREE.Texture): THREE.Mesh<THREE.SphereGeometry, THREE.
   return dome
 }
 
-function setGlow({ materials: m }: Trial, dark: boolean): void {
+function setGlow({ materials: m }: RealisticKit, dark: boolean): void {
   for (const facade of m.facades) facade.emissiveIntensity = dark ? 0.9 : 0
   m.shops.emissiveIntensity = dark ? 1.1 : 0.22
   m.signs.emissiveIntensity = dark ? 0.9 : 0
@@ -71,22 +74,23 @@ function setGlow({ materials: m }: Trial, dark: boolean): void {
 /** 照片天空、環境光、太陽與陰影；亮度隨世界時間變化，太陽方位固定在照片裡的位置 */
 export function Sky() {
   const engine = useEngine()
-  const trial = useTrialKit()
+  const kit = useRealisticKit()
+  const { shadow, pbr } = TIER_SPECS[kit.tier]
   const { scene, gl, size } = useThree()
   const sun = useRef<THREE.DirectionalLight>(null)
   const ambient = useRef<THREE.HemisphereLight>(null)
-  const dome = useMemo(() => createDome(trial.assets.textures.sky), [trial])
+  const dome = useMemo(() => createDome(kit.assets.textures.sky), [kit])
   const haze = useMemo(() => new THREE.Color(), [])
   const shadowAt = useRef<THREE.Vector3 | null>(null)
   const dark = useRef<boolean | null>(null)
-  const mapSize = Math.min(size.width, size.height) < SHADOW.smallScreen ? SHADOW.small : SHADOW.large
+  const mapSize = Math.min(size.width, size.height) < SHADOW.smallScreen ? Math.min(shadow, SHADOW.small) : shadow
 
   useEffect(() => {
     const fog = scene.fog
-    scene.environment = trial.assets.environment
+    scene.environment = pbr ? kit.assets.environment : null
     scene.background = null
     scene.fog = new THREE.Fog(DAY_HAZE.clone(), HAZE_NEAR, HAZE_FAR)
-    gl.shadowMap.enabled = true
+    gl.shadowMap.enabled = shadow > 0
     gl.shadowMap.type = THREE.PCFShadowMap
     gl.shadowMap.autoUpdate = false
     shadowAt.current = null
@@ -98,7 +102,7 @@ export function Sky() {
       dome.geometry.dispose()
       dome.material.dispose()
     }
-  }, [scene, gl, trial, dome])
+  }, [scene, gl, kit, dome, shadow, pbr])
 
   useFrame(({ camera }) => {
     const hour = gameHour(engine.state.t)
@@ -112,7 +116,7 @@ export function Sky() {
     ;(tint!.value as THREE.Color).copy(NIGHT_TINT).lerp(WHITE, Math.min(1, light * 1.4)).lerp(DUSK_TINT, dusk * light * 0.6)
     dome.position.copy(camera.position)
     scene.environmentIntensity = 0.22 + 0.78 * light
-    if (ambient.current) ambient.current.intensity = 1.9 * (1 - light)
+    if (ambient.current) ambient.current.intensity = 1.9 * (1 - light) + (pbr ? 0 : FLAT_AMBIENT * light)
     if (sun.current) {
       sun.current.intensity = 3.6 * light
       sun.current.color.copy(NOON_SUN).lerp(LOW_SUN, dusk)
@@ -128,7 +132,7 @@ export function Sky() {
     const night = isNight(engine.state.t)
     if (dark.current !== night) {
       dark.current = night
-      setGlow(trial, night)
+      setGlow(kit, night)
     }
   })
 
@@ -137,7 +141,7 @@ export function Sky() {
     <>
       <primitive object={dome} />
       <hemisphereLight ref={ambient} args={['#a9b9dc', '#55524e', 0]} />
-      <directionalLight ref={sun} castShadow shadow-mapSize={[mapSize, mapSize]} shadow-bias={-0.0006} shadow-normalBias={0.05} shadow-radius={2}>
+      <directionalLight ref={sun} castShadow={shadow > 0} shadow-mapSize={[mapSize, mapSize]} shadow-bias={-0.0006} shadow-normalBias={0.05} shadow-radius={2}>
         <orthographicCamera attach="shadow-camera" args={[-r, r, r, -r, 20, 320]} />
       </directionalLight>
     </>

@@ -21,6 +21,6 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: GPU } },
     { name: 'firefox', testMatch: /(card|realistic)\.spec\.ts/, use: { ...devices['Desktop Firefox'] } },
     { name: 'mobile', testMatch: /realistic\.spec\.ts/, use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium', viewport: { width: 390, height: 844 }, launchOptions: GPU } },
-    { name: 'webkit', testMatch: /card\.spec\.ts/, use: { ...devices['Desktop Safari'] } },
+    { name: 'webkit', testMatch: /(card|realistic)\.spec\.ts/, use: { ...devices['Desktop Safari'] } },
   ],
 })

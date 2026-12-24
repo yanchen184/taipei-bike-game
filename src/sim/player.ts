@@ -1,5 +1,5 @@
 import { CAR_LANE_OFFSET, ROAD_WIDTH, SIDEWALK, nearestRoadPose } from './city'
-import { isFree, resolveCircle, type Circle } from './collide'
+import { collidersNear, isFree, resolveCircle, type Circle } from './collide'
 import type { CityMap, Pose, Vec2 } from './types'
 import { NO_AID, type Aid } from './aid'
 import { moveBike, restingBike, type BikeState } from './bike'
@@ -108,13 +108,14 @@ export function stepPlayer(
   obstacles: readonly Circle[] = [],
   aid: Aid = NO_AID,
 ): PlayerState {
+  const map = { ...city, colliders: collidersNear(city.colliders, state.pos) }
   const count = substeps(modeMaxSpeed(state, aid), dt)
   const sub = dt / count
   let s = state
   for (let k = 0; k < count; k++) {
-    if (s.mode === 'drive') s = stepDrive(s, input, sub, city, obstacles)
-    else if (s.mode === 'bike') s = stepBike(s, input, sub, city, obstacles, aid)
-    else s = stepWalk(s, input, sub, city.colliders)
+    if (s.mode === 'drive') s = stepDrive(s, input, sub, map, obstacles)
+    else if (s.mode === 'bike') s = stepBike(s, input, sub, map, obstacles, aid)
+    else s = stepWalk(s, input, sub, map.colliders)
   }
   return s
 }

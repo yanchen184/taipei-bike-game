@@ -96,6 +96,8 @@ export interface BuildingGeometry {
   shops: THREE.BufferGeometry
   concrete: THREE.BufferGeometry
   grilles: THREE.BufferGeometry
+  /** 鐵窗上下的遮雨板與底板 */
+  grilleFrames: THREE.BufferGeometry
   airConditioners: THREE.BufferGeometry
   signs: THREE.BufferGeometry
 }
@@ -125,16 +127,9 @@ function addBlade(out: GeometryBuilder, b: Building, atlas: SignAtlas): void {
   out.wall(...at(u - 0.1, tip), ...at(u + 0.1, tip), y0, y1, [uv[0], uv[1], uv[0] + 0.004, uv[1] + 0.004])
 }
 
-/** 試做範圍外的建築只補直招，整座城市的招牌一次畫完 */
-export function buildDistantSigns(buildings: readonly Building[], atlas: SignAtlas): THREE.BufferGeometry {
-  const out = new GeometryBuilder()
-  buildings.forEach((b) => addBlade(out, b, atlas))
-  return out.build()
-}
-
 export function buildBuildings(buildings: readonly Building[], atlas: SignAtlas): BuildingGeometry {
   const facades = [new GeometryBuilder(), new GeometryBuilder()] as const
-  const [shops, concrete, grilles, acs, signs] = Array.from({ length: 5 }, () => new GeometryBuilder()) as [GeometryBuilder, GeometryBuilder, GeometryBuilder, GeometryBuilder, GeometryBuilder]
+  const [shops, concrete, grilles, grilleFrames, acs, signs] = Array.from({ length: 6 }, () => new GeometryBuilder()) as [GeometryBuilder, GeometryBuilder, GeometryBuilder, GeometryBuilder, GeometryBuilder, GeometryBuilder]
 
   for (const b of buildings) {
     if (b.kind === 'tower') continue
@@ -198,8 +193,8 @@ export function buildBuildings(buildings: readonly Building[], atlas: SignAtlas)
           wall(grilles, [u0, -GRILLE_DEPTH], [u1, -GRILLE_DEPTH], y0, y1, [0, 0, (u1 - u0) / 1.2, 1])
           wall(grilles, [u0, 0], [u0, -GRILLE_DEPTH], y0, y1, [0, 0, 0.36, 1])
           wall(grilles, [u1, -GRILLE_DEPTH], [u1, 0], y0, y1, [0, 0, 0.36, 1])
-          block(concrete, u0 - 0.05, u1 + 0.05, -GRILLE_DEPTH - 0.08, 0, y1, y1 + 0.05, '#7f9c93')
-          block(concrete, u0, u1, -GRILLE_DEPTH, 0, y0 - 0.04, y0, '#8f9290')
+          block(grilleFrames, u0 - 0.05, u1 + 0.05, -GRILLE_DEPTH - 0.08, 0, y1, y1 + 0.05, '#7f9c93')
+          block(grilleFrames, u0, u1, -GRILLE_DEPTH, 0, y0 - 0.04, y0, '#8f9290')
         } else if (w.width < 1 && roll % 100 < 70) {
           const [u0, u1, y0, y1] = [w.x - 0.02, w.x + 0.8, y - 0.85, y - 0.25]
           wall(acs, [u0, -0.36], [u1, -0.36], y0, y1, [0, 0, 1, 1])
@@ -220,5 +215,5 @@ export function buildBuildings(buildings: readonly Building[], atlas: SignAtlas)
     wall(signs, [u1, -0.22], [u1, 0], y0, y1, rim)
     addBlade(signs, b, atlas)
   }
-  return { facades: [facades[0].build(), facades[1].build()], shops: shops.build(), concrete: concrete.build(), grilles: grilles.build(), airConditioners: acs.build(), signs: signs.build() }
+  return { facades: [facades[0].build(), facades[1].build()], shops: shops.build(), concrete: concrete.build(), grilles: grilles.build(), grilleFrames: grilleFrames.build(), airConditioners: acs.build(), signs: signs.build() }
 }

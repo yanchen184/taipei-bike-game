@@ -1,18 +1,17 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { ModelPart, RealisticAssets } from './assets'
+import { fitMaterial, type StreetMaterial } from './materials'
+import type { TierSpec } from './quality'
 
 export const CAR_MODELS = ['car-sedan', 'car-suv', 'car-hatch'] as const
 export type VehicleId = (typeof CAR_MODELS)[number] | 'scooter'
-
-/** 超過這個距離（m）改用低面數版本 */
-export const FAR_DISTANCE = 38
 
 /** 烤漆與其餘部位合成一個幾何，一台車只畫一次 */
 export interface VehicleModel {
   near: THREE.BufferGeometry
   far: THREE.BufferGeometry
-  material: THREE.MeshStandardMaterial
+  material: StreetMaterial
 }
 
 /** paint 屬性：1 = 烤漆（套用每台車的顏色）、0 = 其餘部位（用貼圖） */
@@ -41,16 +40,16 @@ function vehicleMaterial(rest: THREE.MeshStandardMaterial, paint: THREE.MeshStan
   return material
 }
 
-function vehicleModel(parts: ReadonlyMap<string, ModelPart>): VehicleModel {
+function vehicleModel(parts: ReadonlyMap<string, ModelPart>, spec: TierSpec): VehicleModel {
   const merged = (suffix: string) => mergeGeometries([withPaint(parts.get(`paint${suffix}`)!.geometry, 1), withPaint(parts.get(`rest${suffix}`)!.geometry, 0)])
-  return { near: merged(''), far: merged('-far'), material: vehicleMaterial(parts.get('rest')!.material, parts.get('paint')!.material) }
+  return { near: merged(''), far: merged('-far'), material: fitMaterial(vehicleMaterial(parts.get('rest')!.material, parts.get('paint')!.material), spec) }
 }
 
-export function createVehicles({ models }: RealisticAssets): Record<VehicleId, VehicleModel> {
+export function createVehicles({ models }: RealisticAssets, spec: TierSpec): Record<VehicleId, VehicleModel> {
   return {
-    'car-sedan': vehicleModel(models['car-sedan']),
-    'car-suv': vehicleModel(models['car-suv']),
-    'car-hatch': vehicleModel(models['car-hatch']),
-    scooter: vehicleModel(models.scooter),
+    'car-sedan': vehicleModel(models['car-sedan'], spec),
+    'car-suv': vehicleModel(models['car-suv'], spec),
+    'car-hatch': vehicleModel(models['car-hatch'], spec),
+    scooter: vehicleModel(models.scooter, spec),
   }
 }

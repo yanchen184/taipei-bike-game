@@ -8,9 +8,9 @@ import { CameraRig } from './CameraRig'
 import { CityStatic } from './city/CityStatic'
 import { InteriorView } from './InteriorView'
 import { PlayerView } from './PlayerView'
-import { useTrial } from './realistic/context'
+import { useRealistic } from './realistic/context'
 import type { Quality } from './realistic/quality'
-import { TrialProvider } from './realistic/TrialProvider'
+import { RealisticProvider } from './realistic/RealisticProvider'
 import { RemotePlayers } from './RemotePlayers'
 import { Signals } from './Signals'
 import { loadTextures } from './textures'
@@ -31,21 +31,21 @@ function TexturesReady({ children }: { children: ReactNode }) {
 
 function Outdoors() {
   const engine = useEngine()
-  const trial = useTrial()
+  const kit = useRealistic()
   return (
     <>
-      <CityStatic city={engine.city} except={trial?.zone ?? null} />
-      {trial && <trial.Street />}
+      <CityStatic city={engine.city} realistic={kit !== null} />
+      {kit && <kit.Street />}
       <Signals city={engine.city} />
-      {trial ? <trial.Traffic /> : <TrafficCars />}
+      {kit ? <kit.Traffic /> : <TrafficCars />}
     </>
   )
 }
 
 /** 寫實街景只換室外的天空與光線 */
 function Lighting({ indoors }: { indoors: boolean }) {
-  const trial = useTrial()
-  return trial && !indoors ? <trial.Sky /> : <Atmosphere />
+  const kit = useRealistic()
+  return kit && !indoors ? <kit.Sky /> : <Atmosphere />
 }
 
 function Indoors() {
@@ -71,7 +71,7 @@ export function World({ keyboard, ModeScene, onScene, quality }: WorldProps) {
     // isolate：名牌的 z-index 只在畫面內比較，不會蓋住介面
     <Canvas className="isolate" camera={{ fov: 60, near: 0.1, far: 1500 }} dpr={[1, 2]} style={{ background: initialSky }} data-testid="world" onCreated={({ scene }) => onScene(scene)}>
       <GameLoop keyboard={keyboard} />
-      <TrialProvider quality={quality}>
+      <RealisticProvider quality={quality}>
         <Lighting indoors={homeId !== null} />
         <CameraRig />
         {/* 其他玩家與模式場景（AI、拱門）不用貼圖，不等貼圖載完：線上貼圖可能要 20 秒以上 */}
@@ -83,7 +83,7 @@ export function World({ keyboard, ModeScene, onScene, quality }: WorldProps) {
             <PlayerView />
           </TexturesReady>
         </Suspense>
-      </TrialProvider>
+      </RealisticProvider>
     </Canvas>
   )
 }

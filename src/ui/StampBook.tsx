@@ -1,5 +1,7 @@
 import { useEngine, useHud } from '../game/EngineContext'
 import { bookCloseHint } from './controlHints'
+import { realisticRequested } from '../render/realistic/flag'
+import { QualityPicker } from './QualityPicker'
 import { useCoarsePointer } from './TouchControls'
 
 /** 拜訪手冊：已拜訪 x / 全部，以及全部門牌（已拜訪的蓋章） */
@@ -23,6 +25,7 @@ export function StampBook() {
             已拜訪 {hud.visited} / {homes.length}
           </span>
         </header>
+        {realisticRequested(window.location.search) && <QualityPicker />}
         <ul className="space-y-1">
           {homes.map((home) => {
             const done = visited.has(home.id)

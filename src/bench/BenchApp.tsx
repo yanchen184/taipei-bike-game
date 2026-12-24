@@ -5,7 +5,7 @@ import { GameEngine } from '../game/engine'
 import { createKeyboard } from '../game/input'
 import { DEFAULT_SAVE_API_ORIGIN, originOr } from '../net/lobby'
 import type { Quality } from '../render/realistic/quality'
-import { useTrial } from '../render/realistic/context'
+import { useRealistic } from '../render/realistic/context'
 import { World } from '../render/World'
 import { generateCourse } from '../sim/course'
 import { createBenchPath } from './path'
@@ -31,7 +31,9 @@ interface Phase {
 
 const PHASES: readonly Phase[] = [
   { id: 'classic', label: '原本的畫面', quality: 'off', laps: 3 },
-  { id: 'high', label: '寫實街景', quality: 'high', laps: 3 },
+  { id: 'high', label: '寫實街景・高', quality: 'high', laps: 1 },
+  { id: 'medium', label: '寫實街景・中', quality: 'medium', laps: 1 },
+  { id: 'low', label: '寫實街景・低', quality: 'low', laps: 1 },
 ]
 
 const memoryStorage = { getItem: () => null, setItem: () => undefined }
@@ -51,7 +53,8 @@ interface RecorderProps {
 function Recorder({ phase, onDone }: RecorderProps) {
   const engine = useEngine()
   const gl = useThree((s) => s.gl)
-  const ready = useTrial() !== null || phase.quality === 'off'
+  const kit = useRealistic()
+  const ready = phase.quality === (kit?.tier ?? 'off')
   const path = useMemo(() => createBenchPath(generateCourse(engine.city, 1).nodes), [engine])
   const run = useRef({ since: 0, last: 0, ridden: 0, intervals: [] as number[], done: false })
 

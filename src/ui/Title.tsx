@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { lobbyNickname } from '../net/lobby'
 import { NAME_MAX, NAME_MIN, ROOM_CODE_LENGTH, isValidName } from '../sim/sync'
 import { realisticHref, realisticRequested } from '../render/realistic/flag'
+import { QualityPicker } from './QualityPicker'
 import { AccountPanel } from './AccountPanel'
 import { AssetCredits } from './AssetCredits'
 import type { LobbyAccount } from './useLobbyAccount'
@@ -100,7 +101,7 @@ export function Title({ initialName, saveWasReset, account, onStart, onOnline }:
         >
           單人開始
         </button>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-stone-700">
             <input
               type="checkbox"
@@ -109,8 +110,9 @@ export function Title({ initialName, saveWasReset, account, onStart, onOnline }:
               onChange={(e) => toggleRealistic(e.target.checked)}
               className="size-5 accent-amber-500"
             />
-            寫實街景試做（限單人）
+            寫實街景
           </label>
+          {realistic && <QualityPicker />}
           <button type="button" data-testid="open-credits" onClick={() => setCredits(true)} className="min-h-11 px-1 text-sm text-sky-700 underline underline-offset-2">
             素材來源
           </button>

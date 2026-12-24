@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { BLOCK_SIZE, ROAD_COUNT, ROAD_WIDTH, SIDEWALK, roadCenter } from '../../sim/city'
-import type { CityMap, Road, Vec2 } from '../../sim/types'
+import type { CityMap, Road } from '../../sim/types'
 import { Instanced, type Placement } from '../Instanced'
 import { tiled } from '../textures'
 import { SIDEWALK_HEIGHT } from './heights'
@@ -139,27 +139,23 @@ function asphaltMaterial(size: number): THREE.MeshLambertMaterial {
   return material
 }
 
-interface GroundProps {
-  city: CityMap
-  /** 這個範圍的標線由別的元件畫 */
-  except: { contains(p: Vec2): boolean } | null
+export function Outskirts({ city }: { city: CityMap }) {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[city.size / 2, -0.2, city.size / 2]} material={outskirts}>
+      <planeGeometry args={[OUTSKIRTS, OUTSKIRTS]} />
+    </mesh>
+  )
 }
 
-export function Ground({ city, except }: GroundProps) {
-  const { marks, zebra } = useMemo(() => {
-    const keep = (items: Placement[]) => (except ? items.filter((p) => !except.contains(p)) : items)
-    const all = roadMarkings(city)
-    return { marks: { white: keep(all.white), yellow: keep(all.yellow) }, zebra: keep(crosswalks(city)) }
-  }, [city, except])
+export function Ground({ city }: { city: CityMap }) {
+  const { marks, zebra } = useMemo(() => ({ marks: roadMarkings(city), zebra: crosswalks(city) }), [city])
   const slabs = useMemo(() => blockSlabs(city), [city])
   const size = city.size + 40
   const asphalt = asphaltMaterial(size)
   const surface = surfaceMaterials()
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[city.size / 2, -0.2, city.size / 2]} material={outskirts}>
-        <planeGeometry args={[OUTSKIRTS, OUTSKIRTS]} />
-      </mesh>
+      <Outskirts city={city} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[city.size / 2, 0, city.size / 2]} material={asphalt}>
         <planeGeometry args={[size, size]} />
       </mesh>

@@ -120,3 +120,26 @@ export function isFree(p: Vec2, radius: number, rects: readonly Rect[], circles:
     !circles.some((c) => Math.hypot(p.x - c.pos.x, p.z - c.pos.z) < radius + c.radius)
   )
 }
+
+const CELL = 20
+/** collidersNear 保證涵蓋這個距離（m）內的障礙物 */
+export const NEAR_REACH = 30
+const grids = new WeakMap<readonly Rect[], Map<string, readonly Rect[]>>()
+
+/** p 附近的障礙物，順序與原陣列相同；同一個陣列依格子快取，陣列內容不可再變動 */
+export function collidersNear(rects: readonly Rect[], p: Vec2): readonly Rect[] {
+  let grid = grids.get(rects)
+  if (!grid) {
+    grid = new Map()
+    grids.set(rects, grid)
+  }
+  const [i, j] = [Math.floor(p.x / CELL), Math.floor(p.z / CELL)]
+  const key = `${i},${j}`
+  let near = grid.get(key)
+  if (!near) {
+    const area = rect(i * CELL - NEAR_REACH, j * CELL - NEAR_REACH, (i + 1) * CELL + NEAR_REACH, (j + 1) * CELL + NEAR_REACH)
+    near = rects.filter((r) => rectsOverlap(r, area))
+    grid.set(key, near)
+  }
+  return near
+}

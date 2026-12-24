@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { useTrialKit, type CyclistProps } from './context'
+import { useRealisticKit, type CyclistProps } from './context'
 import { CRANK, PHASES, cyclistMaterial } from './cyclistModel'
+import { TIER_SPECS } from './quality'
 
 /** 曲柄轉一圈前進的距離（m） */
 const DEVELOPMENT = 5
@@ -13,9 +14,9 @@ const BLOB = new THREE.PlaneGeometry(1, 2.3).rotateX(-Math.PI / 2).translate(0, 
 
 /** 腳踏車與踩踏的選手；車底中心為原點、+z 朝前，父物件決定位置與傾角 */
 export function Cyclist({ color, rider }: CyclistProps) {
-  const { assets, materials, cyclist } = useTrialKit()
+  const { assets, materials, cyclist, tier } = useRealisticKit()
   // 每位選手一份材質：近鏡淡出會改透明度，不能共用
-  const material = useMemo(() => cyclistMaterial(assets, color), [assets, color])
+  const material = useMemo(() => cyclistMaterial(assets, color, TIER_SPECS[tier]), [assets, color, tier])
   const root = useRef<THREE.Group>(null)
   const crank = useRef<THREE.Mesh>(null)
   const legs = useRef<THREE.Mesh>(null)

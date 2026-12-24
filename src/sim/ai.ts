@@ -1,4 +1,4 @@
-import { isFree, segmentHitsRect, type Circle } from './collide'
+import { collidersNear, isFree, segmentHitsRect, type Circle } from './collide'
 import { ROAD_WIDTH, SIDEWALK } from './city'
 import { CHECKPOINT_RADIUS, advanceCheckpoint, checkpointPos, nodePose, type Course } from './course'
 import { MAX_AI } from './race'
@@ -399,6 +399,7 @@ export function parkSlot(course: Course, k: number, colliders: readonly Rect[]):
 function park(ai: AiRider, driver: AiDriver, course: Course, dt: number, colliders: readonly Rect[]): AiRider {
   const slot = parkSlot(course, driver.k, colliders)
   const { pos, heading, speed } = ai.bike
+  const near = collidersNear(colliders, pos)
   const distance = Math.hypot(slot.x - pos.x, slot.z - pos.z)
   if (distance < PARK_ARRIVE) return speed === 0 ? ai : { ...ai, bike: { ...ai.bike, speed: 0 } }
   const error = wrapAngle(Math.atan2(slot.x - pos.x, slot.z - pos.z) - heading)
@@ -407,7 +408,7 @@ function park(ai: AiRider, driver: AiDriver, course: Course, dt: number, collide
     right: Math.max(-1, Math.min(1, -error * STEER_GAIN)),
     handbrake: false,
   }
-  return { ...ai, bike: { ...ai.bike, ...stepVehicle(ai.bike, driver.spec, input, dt, colliders, []), down: 0, wobble: 0, lean: 0 } }
+  return { ...ai, bike: { ...ai.bike, ...stepVehicle(ai.bike, driver.spec, input, dt, near, []), down: 0, wobble: 0, lean: 0 } }
 }
 
 /**
@@ -419,12 +420,13 @@ export function stepAi(
   driver: AiDriver,
   course: Course,
   dt: number,
-  colliders: readonly Rect[],
+  allColliders: readonly Rect[],
   obstacles: readonly Circle[],
   aid: Aid = NO_AID,
   riders: readonly Circle[] = [],
 ): AiRider {
-  if (ai.fin) return park(ai, driver, course, dt, colliders)
+  if (ai.fin) return park(ai, driver, course, dt, allColliders)
+  const colliders = collidersNear(allColliders, ai.bike.pos)
   const { spec, style } = driver
   if (isDown(ai.bike)) {
     // 倒地的 2 秒不算卡住：扶起後從原地重新計時
