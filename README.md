@@ -49,7 +49,7 @@
 | 來源、作者、授權 | [docs/realistic-assets.md](docs/realistic-assets.md)，遊戲標題頁「素材來源」 |
 | 整局騎完的驗收 | `npx playwright test --config playwright.live.config.ts realistic` |
 
-![寫實街景前後對照](docs/images/realistic-trial/compare-1440.png)
+![寫實街景前後對照](docs/images/realistic-trial/compare-1440.webp)
 
 ## 部署核對
 
