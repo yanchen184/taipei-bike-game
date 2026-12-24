@@ -3,6 +3,7 @@ import { memo, useRef } from 'react'
 import type * as THREE from 'three'
 import { BikeModel, BikeRider } from '../../render/BikeModel'
 import { useNearCameraFade } from '../../render/nearFade'
+import { useTrial } from '../../render/realistic/context'
 import { CHECKPOINT_RADIUS, checkpointPos, type Course } from '../../sim/course'
 import type { RaceController } from './controller'
 import { CHECKPOINT_COLOR, FINISH_COLOR, aiColor } from './palette'
@@ -23,6 +24,7 @@ function arrivalHeading(course: Course, node: number): number {
 
 const AiBike = memo(function AiBike({ controller, k }: { controller: RaceController; k: number }) {
   const group = useRef<THREE.Group>(null)
+  const trial = useTrial()
   useFrame(() => {
     const ai = controller.aiRiders()[k]
     const g = group.current
@@ -35,8 +37,14 @@ const AiBike = memo(function AiBike({ controller, k }: { controller: RaceControl
   useNearCameraFade(group)
   return (
     <group ref={group} name={`race-ai-${k}`}>
-      <BikeModel color={aiColor(k)} />
-      <BikeRider color={aiColor(k)} />
+      {trial ? (
+        <trial.Cyclist color={aiColor(k)} />
+      ) : (
+        <>
+          <BikeModel color={aiColor(k)} />
+          <BikeRider color={aiColor(k)} />
+        </>
+      )}
     </group>
   )
 })

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { lobbyNickname } from '../net/lobby'
 import { NAME_MAX, NAME_MIN, ROOM_CODE_LENGTH, isValidName } from '../sim/sync'
+import { realisticHref, realisticRequested } from '../render/realistic/flag'
 import { AccountPanel } from './AccountPanel'
+import { AssetCredits } from './AssetCredits'
 import type { LobbyAccount } from './useLobbyAccount'
 
 interface TitleProps {
@@ -19,6 +21,8 @@ export function Title({ initialName, saveWasReset, account, onStart, onOnline }:
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [realistic, setRealistic] = useState(() => realisticRequested(window.location.search))
+  const [credits, setCredits] = useState(false)
   const valid = isValidName(name)
   const lobbyName = account.kind === 'user' ? lobbyNickname(account.user.name) : ''
   /** 確認大廳登入與同步雲端存檔時先不開始，否則引擎會讀到合併前的本機存檔 */
@@ -33,6 +37,12 @@ export function Title({ initialName, saveWasReset, account, onStart, onOnline }:
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!blocked) onStart(name.trim())
+  }
+
+  /** 開關寫在網址上，重新整理或分享連結都維持同一個選擇 */
+  const toggleRealistic = (on: boolean) => {
+    window.history.replaceState(null, '', realisticHref(window.location.search, on))
+    setRealistic(on)
   }
 
   const online = (roomCode: string | null) => {
@@ -90,6 +100,21 @@ export function Title({ initialName, saveWasReset, account, onStart, onOnline }:
         >
           單人開始
         </button>
+        <div className="flex items-center justify-between gap-3">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-stone-700">
+            <input
+              type="checkbox"
+              data-testid="realistic-toggle"
+              checked={realistic}
+              onChange={(e) => toggleRealistic(e.target.checked)}
+              className="size-5 accent-amber-500"
+            />
+            寫實街景試做（限單人）
+          </label>
+          <button type="button" data-testid="open-credits" onClick={() => setCredits(true)} className="min-h-11 px-1 text-sm text-sky-700 underline underline-offset-2">
+            素材來源
+          </button>
+        </div>
         <fieldset
           disabled={blocked}
           aria-labelledby="online-heading"
@@ -137,6 +162,7 @@ export function Title({ initialName, saveWasReset, account, onStart, onOnline }:
           )}
         </fieldset>
       </form>
+      {credits && <AssetCredits onClose={() => setCredits(false)} />}
     </main>
   )
 }

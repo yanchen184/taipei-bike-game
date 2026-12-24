@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { pairFaces } from './boxFaces'
 
 /** 一個實例：底面中心位置、尺寸、繞 y 軸旋轉 */
 export interface Placement {
@@ -13,7 +14,7 @@ export interface Placement {
   color?: string
 }
 
-const BOX = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
+const BOX = pairFaces(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0))
 
 interface InstancedProps {
   items: readonly Placement[]
