@@ -8,6 +8,8 @@ import { CameraRig } from './CameraRig'
 import { CityStatic } from './city/CityStatic'
 import { InteriorView } from './InteriorView'
 import { PlayerView } from './PlayerView'
+import { useTrial } from './realistic/context'
+import { TrialProvider } from './realistic/TrialProvider'
 import { RemotePlayers } from './RemotePlayers'
 import { Signals } from './Signals'
 import { loadTextures } from './textures'
@@ -28,13 +30,21 @@ function TexturesReady({ children }: { children: ReactNode }) {
 
 function Outdoors() {
   const engine = useEngine()
+  const trial = useTrial()
   return (
     <>
-      <CityStatic city={engine.city} />
+      <CityStatic city={engine.city} except={trial?.zone ?? null} />
+      {trial && <trial.Street />}
       <Signals city={engine.city} />
-      <TrafficCars />
+      {trial ? <trial.Traffic /> : <TrafficCars />}
     </>
   )
+}
+
+/** 寫實街景只換室外的天空與光線 */
+function Lighting({ indoors }: { indoors: boolean }) {
+  const trial = useTrial()
+  return trial && !indoors ? <trial.Sky /> : <Atmosphere />
 }
 
 function Indoors() {
@@ -58,17 +68,19 @@ export function World({ keyboard, ModeScene, onScene }: WorldProps) {
     // isolate：名牌的 z-index 只在畫面內比較，不會蓋住介面
     <Canvas className="isolate" camera={{ fov: 60, near: 0.1, far: 1500 }} dpr={[1, 2]} style={{ background: initialSky }} data-testid="world" onCreated={({ scene }) => onScene(scene)}>
       <GameLoop keyboard={keyboard} />
-      <Atmosphere />
-      <CameraRig />
-      {/* 其他玩家與模式場景（AI、拱門）不用貼圖，不等貼圖載完：線上貼圖可能要 20 秒以上 */}
-      <RemotePlayers />
-      {!homeId && <ModeScene />}
-      <Suspense fallback={null}>
-        <TexturesReady>
-          {homeId ? <Indoors key={homeId} /> : <Outdoors />}
-          <PlayerView />
-        </TexturesReady>
-      </Suspense>
+      <TrialProvider>
+        <Lighting indoors={homeId !== null} />
+        <CameraRig />
+        {/* 其他玩家與模式場景（AI、拱門）不用貼圖，不等貼圖載完：線上貼圖可能要 20 秒以上 */}
+        <RemotePlayers />
+        {!homeId && <ModeScene />}
+        <Suspense fallback={null}>
+          <TexturesReady>
+            {homeId ? <Indoors key={homeId} /> : <Outdoors />}
+            <PlayerView />
+          </TexturesReady>
+        </Suspense>
+      </TrialProvider>
     </Canvas>
   )
 }

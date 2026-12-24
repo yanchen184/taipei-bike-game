@@ -30,7 +30,7 @@ export function useNearCameraFade(ref: RefObject<THREE.Object3D | null>): void {
     const offAxis = along > 0 ? Math.abs(dx * forward.z - dz * forward.x) / flat : Infinity
     const opacity = fadeOpacity(Math.hypot(dx, dz), offAxis)
     o.traverse((child) => {
-      if (!(child instanceof THREE.Mesh)) return
+      if (!(child instanceof THREE.Mesh) || child.userData.keepOpacity) return
       const m = child.material as THREE.Material
       if (m.opacity === opacity) return
       m.opacity = opacity

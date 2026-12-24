@@ -4,6 +4,7 @@ import type * as THREE from 'three'
 import { useEngine } from '../game/EngineContext'
 import { BikeModel, BikeRider } from './BikeModel'
 import { glow } from './materials'
+import { useTrial } from './realistic/context'
 
 const WHEELS: readonly (readonly [number, number])[] = [
   [-0.95, 1.4],
@@ -41,8 +42,10 @@ export function TaxiModel() {
   )
 }
 
+const PLAYER_COLOR = '#2f7de1'
+
 /** 小人：身體、頭；color 區分玩家 */
-export function AvatarModel({ color = '#2f7de1' }: { color?: string }) {
+export function AvatarModel({ color = PLAYER_COLOR }: { color?: string }) {
   return (
     <group>
       <mesh position={[0, 0.55, 0]}>
@@ -64,6 +67,7 @@ export function AvatarModel({ color = '#2f7de1' }: { color?: string }) {
 /** 自己的車、腳踏車與角色；室內時不畫車 */
 export function PlayerView() {
   const engine = useEngine()
+  const trial = useTrial()
   const car = useRef<THREE.Group>(null)
   const avatar = useRef<THREE.Group>(null)
   const bike = useRef<THREE.Group>(null)
@@ -96,13 +100,19 @@ export function PlayerView() {
   return (
     <group>
       <group ref={car} name="player-car">
-        <TaxiModel />
+        {trial ? <trial.Taxi /> : <TaxiModel />}
       </group>
       <group ref={bike} name="player-bike">
-        <BikeModel />
-        <group ref={rider}>
-          <BikeRider />
-        </group>
+        {trial ? (
+          <trial.Cyclist color={PLAYER_COLOR} rider={rider} />
+        ) : (
+          <>
+            <BikeModel />
+            <group ref={rider}>
+              <BikeRider />
+            </group>
+          </>
+        )}
       </group>
       <group ref={avatar} name="player-avatar">
         <AvatarModel />

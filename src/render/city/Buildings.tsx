@@ -34,7 +34,7 @@ function texturedMaterials() {
   return textured
 }
 
-function hash(text: string): number {
+export function hash(text: string): number {
   let h = 0
   for (const c of text) h = (h * 31 + c.charCodeAt(0)) | 0
   return Math.abs(h)
@@ -132,7 +132,7 @@ interface SignGroup {
   items: Placement[]
 }
 
-function signOf(b: Building): { text: string; variant: number; corner: number } | null {
+export function signOf(b: Building): { text: string; variant: number; corner: number } | null {
   if (b.sign) return { text: b.sign, variant: hash(b.id) % 4, corner: hash(b.id) % 2 }
   if (b.kind !== 'apartment' || !b.arcade) return null
   const text = APARTMENT_SIGNS[hash(b.id + 'sign') % APARTMENT_SIGNS.length]!
@@ -189,9 +189,15 @@ function Tower({ building }: { building: Building }) {
   )
 }
 
-export function Buildings({ buildings }: { buildings: readonly Building[] }) {
+interface BuildingsProps {
+  buildings: readonly Building[]
+  /** false 時招牌由別的元件畫 */
+  signs: boolean
+}
+
+export function Buildings({ buildings, signs: withSigns }: BuildingsProps) {
   const layout = useMemo(() => layoutBuildings(buildings), [buildings])
-  const signs = useMemo(() => layoutSigns(buildings), [buildings])
+  const signs = useMemo(() => (withSigns ? layoutSigns(buildings) : []), [buildings, withSigns])
   const towers = buildings.filter((b) => b.kind === 'tower')
   const { groundFloor } = texturedMaterials()
   return (

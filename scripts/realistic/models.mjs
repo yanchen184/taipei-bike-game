@@ -96,16 +96,16 @@ function toArrays(tris) {
   return { P: new Float32Array(P), N: new Float32Array(N), T: new Float32Array(T), I: new Uint32Array(I) }
 }
 
-function simplify(a, target) {
+function simplify(a, target, error = 0.05) {
   if (a.I.length / 3 <= target) return a
   const attrs = new Float32Array((a.P.length / 3) * 5)
   for (let i = 0; i < a.P.length / 3; i++) attrs.set([a.N[i * 3], a.N[i * 3 + 1], a.N[i * 3 + 2], a.T[i * 2], a.T[i * 2 + 1]], i * 5)
-  let [I] = MeshoptSimplifier.simplifyWithAttributes(a.I, a.P, 3, attrs, 5, [0.3, 0.3, 0.3, 0.6, 0.6], null, target * 3, 0.05, ['LockBorder'].slice(1))
-  if (I.length / 3 > target * 1.25) [I] = MeshoptSimplifier.simplifySloppy(a.I, a.P, 3, null, target * 3, 0.02)
+  let [I] = MeshoptSimplifier.simplifyWithAttributes(a.I, a.P, 3, attrs, 5, [0.3, 0.3, 0.3, 0.6, 0.6], null, target * 3, error)
+  if (I.length / 3 > target * 1.25) [I] = MeshoptSimplifier.simplifySloppy(a.I, a.P, 3, null, target * 3, error)
   return { ...a, I }
 }
 
-/** parts：名稱 → 三角形；每個部位一個 mesh，材質 paint 由遊戲上色 */
+/** parts：名稱 → 三角形；每個部位一個 mesh，材質 paint 由遊戲上色。有 far 時另寫一份遠處用的低面數版本 */
 async function write(name, parts, atlas) {
   const doc = new Document()
   const buffer = doc.createBuffer(), scene = doc.createScene()
@@ -116,8 +116,9 @@ async function write(name, parts, atlas) {
     orm = doc.createTexture('orm').setImage(atlas.orm).setMimeType('image/webp')
   }
   const counts = []
-  for (const [part, { tris, target, material }] of Object.entries(parts)) {
-    const a = simplify(toArrays(tris), target)
+  const levels = Object.entries(parts).flatMap(([part, p]) => [[part, p], ...(p.far ? [[`${part}-far`, { ...p, target: p.far, error: 0.4 }]] : [])])
+  for (const [part, { tris, target, error, material }] of levels) {
+    const a = simplify(toArrays(tris), target, error)
     const mat = doc.createMaterial(part).setRoughnessFactor(material?.rough ?? 1).setMetallicFactor(material?.metal ?? 1)
     if (!material) mat.setBaseColorTexture(texture).setMetallicRoughnessTexture(orm)
     const acc = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer)
@@ -142,7 +143,7 @@ async function car(name, file, length, yaw, { isPaint, skip, restTarget = 3000 }
   const all = normalize(await readTriangles(file), { yaw, length }).filter((t) => !skip(t))
   const rest = all.filter((t) => !isPaint(t))
   const atlas = await buildAtlas(new Set(rest.map((t) => t.mat)), 3, (m) => (/glass/i.test(m.getName()) ? DARK_GLASS : null))
-  await write(name, { paint: { tris: all.filter(isPaint), target: 2600, material: PAINT }, rest: { tris: remap(rest, atlas), target: restTarget } }, atlas)
+  await write(name, { paint: { tris: all.filter(isPaint), target: 2600, far: 360, material: PAINT }, rest: { tris: remap(rest, atlas), target: restTarget, far: 640 } }, atlas)
 }
 
 async function brightTexels(file, materialName) {
@@ -157,7 +158,7 @@ await car('car-sedan', '7fd6e157', 4.5, 1, { isPaint: nameIs('solar_body'), skip
 await car('car-suv', '2866efdf', 4.35, 1, { isPaint: nameIs('dust_body'), skip: (t) => /interior/i.test(t.node) || t.mat.getName() === 'dust_void', restTarget: 5200 })
 {
   const texel = await brightTexels('055ff8a2', 'MODERNHATCH_body')
-  const white = (t) => { const [r, g, b] = texel((t.v[0].t[0] + t.v[1].t[0] + t.v[2].t[0]) / 3, (t.v[0].t[1] + t.v[1].t[1] + t.v[2].t[1]) / 3); return Math.min(r, g, b) > 185 && Math.max(r, g, b) - Math.min(r, g, b) < 22 }
+  const white = (t) => { const [r, g, b] = texel((t.v[0].t[0] + t.v[1].t[0] + t.v[2].t[0]) / 3, (t.v[0].t[1] + t.v[1].t[1] + t.v[2].t[1]) / 3); return Math.min(r, g, b) > 95 && Math.max(r, g, b) - Math.min(r, g, b) < 40 }
   await car('car-hatch', '055ff8a2', 4.0, 1, { isPaint: (t) => t.mat.getName() === 'MODERNHATCH_body' && !/wheel/i.test(t.node) && white(t), skip: nameIs('MODERNHATCH_INTERIOR') })
 }
 {
@@ -169,7 +170,7 @@ await car('car-suv', '2866efdf', 4.35, 1, { isPaint: nameIs('dust_body'), skip: 
   const mats = Object.fromEntries(Object.keys(kinds).map((k) => [k, doc.createMaterial(k)]))
   const rest = tris.filter((t) => !PAINTED.has(t.mesh)).map((t) => ({ ...t, mat: mats[METAL.has(t.mesh) ? 'metal' : RED.has(t.mesh) ? 'red' : SILVER.has(t.mesh) ? 'silver' : 'black'] }))
   const atlas = await buildAtlas(new Set(Object.values(mats)), 2, (m) => kinds[m.getName()])
-  await write('scooter', { paint: { tris: tris.filter((t) => PAINTED.has(t.mesh)), target: 1200, material: PAINT }, rest: { tris: remap(rest, atlas), target: 1500 } }, atlas)
+  await write('scooter', { paint: { tris: tris.filter((t) => PAINTED.has(t.mesh)), target: 700, far: 130, material: PAINT }, rest: { tris: remap(rest, atlas), target: 1100, far: 200 } }, atlas)
 }
 {
   const tris = normalize(await readTriangles('ace3a12e'), { yaw: 0, length: 2.9, axis: 0 })
@@ -185,8 +186,9 @@ await car('car-suv', '2866efdf', 4.35, 1, { isPaint: nameIs('dust_body'), skip: 
   // 腳踏車：車架（綠色材質）由遊戲上色；曲柄與踏板獨立成 crank，隨踩踏轉動
   const tris = normalize(await readTriangles('f033545b'), { yaw: 3, length: 1.7 })
   const green = (t) => { const [r, g, b] = t.mat.getBaseColorFactor(); return g > r * 1.5 && g > b * 1.2 }
+  const crank = nameIs('standardSurface25', 'standardSurface21', 'standardSurface20')
   const atlas = await buildAtlas(new Set(tris.map((t) => t.mat)), 6)
-  await write('bicycle', { paint: { tris: tris.filter(green), target: 1200, material: { rough: 0.3, metal: 0.4 } }, rest: { tris: remap(tris.filter((t) => !green(t)), atlas), target: 2600 } }, atlas)
+  await write('bicycle', { paint: { tris: tris.filter(green), target: 1200, material: { rough: 0.3, metal: 0.4 } }, rest: { tris: remap(tris.filter((t) => !green(t) && !crank(t)), atlas), target: 2300 }, crank: { tris: remap(tris.filter(crank), atlas), target: 260 } }, atlas)
 }
 {
   // 安全帽：去掉繫帶，整頂由遊戲上色
@@ -195,20 +197,6 @@ await car('car-suv', '2866efdf', 4.35, 1, { isPaint: nameIs('dust_body'), skip: 
   const tris = normalize(raw.filter((t) => t.v.every((v) => v.p[1] > top - span * 0.62)), { yaw: 0, length: 0.29 })
   await write('helmet', { paint: { tris, target: 420, material: PAINT } })
 }
-{
-  // 冷氣室外機：原始檔有八台，取最左邊的壁掛式
-  const tris = await readTriangles('65417369')
-  const parent = tris.map((_, k) => k), find = (k) => (parent[k] === k ? k : (parent[k] = find(parent[k]))), box = (t) => [0, 1, 2].map((a) => [Math.min(...t.v.map((v) => v.p[a])), Math.max(...t.v.map((v) => v.p[a]))])
-  const boxes = tris.map(box)
-  for (let i = 0; i < tris.length; i++) for (let j = 0; j < i; j++) if (boxes[i].every(([lo, hi], a) => lo <= boxes[j][a][1] + 0.5 && boxes[j][a][0] <= hi + 0.5)) parent[find(i)] = find(j)
-  const units = new Map()
-  tris.forEach((t, k) => units.set(find(k), [...(units.get(find(k)) ?? []), t]))
-  const list = [...units.values()].map((u) => { const b = [0, 1, 2].map((a) => { const v = u.flatMap((t) => t.v.map((x) => x.p[a])); return [Math.min(...v), Math.max(...v)] }); return { u, b } })
-  console.log('冷氣', list.map(({ u, b }) => `${u.length}:${b.map(([l, h]) => Math.round(h - l)).join('×')}@y${Math.round(b[1][0])}`).join(' '))
-  const wall = list.filter((x) => x.u.length > 30 && x.u.length < 90).sort((a, b) => b.b[1][0] - a.b[1][0])[0]
-  await write('air-conditioner', { rest: { tris: normalize(wall.u, { yaw: 0, length: 0.82, axis: 0 }), target: 90, material: { rough: 0.6, metal: 0.1 } } })
-}
-
 /** 讀 bake.mjs 產生的 glb：node 名稱 → 頂點陣列 */
 async function rawMeshes(file) {
   const doc = await io.read(path.join(SRC, 'out', file))

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { BLOCK_SIZE, ROAD_COUNT, ROAD_WIDTH, SIDEWALK, roadCenter } from '../../sim/city'
-import type { CityMap, Road } from '../../sim/types'
+import type { CityMap, Road, Vec2 } from '../../sim/types'
 import { Instanced, type Placement } from '../Instanced'
 import { tiled } from '../textures'
 import { SIDEWALK_HEIGHT } from './heights'
@@ -41,7 +41,7 @@ function mark(road: Road, along0: number, along1: number, across: number, width:
     : { x: road.center + across, y: MARK_Y, z: mid, sx: width, sy: 0.01, sz: len }
 }
 
-function roadMarkings(city: CityMap): { white: Placement[]; yellow: Placement[] } {
+export function roadMarkings(city: CityMap): { white: Placement[]; yellow: Placement[] } {
   const whites: Placement[] = []
   const yellows: Placement[] = []
   const lane = ROAD_WIDTH / 2 - SIDEWALK
@@ -68,7 +68,7 @@ function roadMarkings(city: CityMap): { white: Placement[]; yellow: Placement[] 
   return { white: whites, yellow: yellows }
 }
 
-function crosswalks(city: CityMap): Placement[] {
+export function crosswalks(city: CityMap): Placement[] {
   const out: Placement[] = []
   const lane = ROAD_WIDTH / 2 - SIDEWALK
   for (const node of city.intersections) {
@@ -139,9 +139,18 @@ function asphaltMaterial(size: number): THREE.MeshLambertMaterial {
   return material
 }
 
-export function Ground({ city }: { city: CityMap }) {
-  const marks = useMemo(() => roadMarkings(city), [city])
-  const zebra = useMemo(() => crosswalks(city), [city])
+interface GroundProps {
+  city: CityMap
+  /** 這個範圍的標線由別的元件畫 */
+  except: { contains(p: Vec2): boolean } | null
+}
+
+export function Ground({ city, except }: GroundProps) {
+  const { marks, zebra } = useMemo(() => {
+    const keep = (items: Placement[]) => (except ? items.filter((p) => !except.contains(p)) : items)
+    const all = roadMarkings(city)
+    return { marks: { white: keep(all.white), yellow: keep(all.yellow) }, zebra: keep(crosswalks(city)) }
+  }, [city, except])
   const slabs = useMemo(() => blockSlabs(city), [city])
   const size = city.size + 40
   const asphalt = asphaltMaterial(size)

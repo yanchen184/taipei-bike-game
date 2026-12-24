@@ -2,6 +2,7 @@
 
 用法：python scripts/realistic/textures.py <原始檔資料夾> <輸出資料夾>
 """
+import re
 import sys
 from pathlib import Path
 
@@ -208,6 +209,57 @@ def grille() -> None:
     im.save(OUT / "grille.webp", lossless=True)
 
 
+def air_conditioner() -> None:
+    """冷氣室外機正面：外殼、風扇網罩、葉片"""
+    im = Image.new("RGB", (256, 192), (205, 203, 194))
+    d = ImageDraw.Draw(im)
+    d.rectangle([2, 2, 253, 189], outline=(150, 148, 140), width=3)
+    c, r = (96, 96), 78
+    d.ellipse([c[0] - r, c[1] - r, c[0] + r, c[1] + r], fill=(38, 39, 40))
+    for k in range(5):
+        d.pieslice([c[0] - 66, c[1] - 66, c[0] + 66, c[1] + 66], k * 72, k * 72 + 40, fill=(82, 84, 85))
+    for q in range(12, r + 1, 11):
+        d.ellipse([c[0] - q, c[1] - q, c[0] + q, c[1] + q], outline=(170, 169, 163), width=2)
+    for y in range(24, 172, 12):
+        d.rectangle([190, y, 242, y + 4], fill=(140, 138, 131))
+    a = np.asarray(im, np.float32) / 255
+    save("air-conditioner", a * (0.72 + 0.28 * noise(192, 256, 5))[..., None], 82)
+
+
+def read_hdr(path: Path) -> np.ndarray:
+    """讀 RLE 壓縮的 Radiance HDR，回傳線性 RGB。"""
+    raw = path.read_bytes()
+    head = re.search(rb"-Y (\d+) \+X (\d+)\n", raw)
+    h, w = int(head[1]), int(head[2])
+    data, i, rgbe = np.frombuffer(raw[head.end():], np.uint8), 0, np.zeros((h, w, 4), np.uint8)
+    for y in range(h):
+        i += 4
+        for c in range(4):
+            x = 0
+            while x < w:
+                n = int(data[i])
+                i += 1
+                if n > 128:
+                    rgbe[y, x:x + n - 128, c] = data[i]
+                    i, x = i + 1, x + n - 128
+                else:
+                    rgbe[y, x:x + n, c] = data[i:i + n]
+                    i, x = i + n, x + n
+    return rgbe[..., :3].astype(np.float32) * np.exp2(rgbe[..., 3:].astype(np.float32) - 136)
+
+
+def environment() -> None:
+    """環境光：縮成 256×128，太陽亮度封頂（由方向光負責），下半球換成路面的反射色。"""
+    f = read_hdr(SRC / "sky1k.hdr")
+    h, w = f.shape[:2]
+    f = np.minimum(f, 12).reshape(h // 4, 4, w // 4, 4, 3).mean((1, 3))
+    f[h // 8:] = (0.12, 0.115, 0.105)
+    e = np.ceil(np.log2(np.maximum(f.max(-1), 1e-9)))
+    rgbe = np.concatenate([np.clip(f * np.exp2(8 - e)[..., None], 0, 255), (e + 128)[..., None]], -1).astype(np.uint8)
+    head = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y %d +X %d\n" % rgbe.shape[:2]
+    (OUT / "env.hdr").write_bytes(head.encode() + rgbe.tobytes())
+
+
 OUT.mkdir(parents=True, exist_ok=True)
 surface("asphalt", "Road012A", 1024, gain=(1.35, 1.33, 1.3), rough_add=0.05)
 surface("paving", "PavingStones128", 1024, gain=(0.95, 0.95, 0.96))
@@ -217,6 +269,8 @@ facades()
 shops()
 paint_wear()
 sky()
+environment()
 grille()
+air_conditioner()
 for f in sorted(OUT.glob("*.webp")):
     print(f.name, f.stat().st_size // 1024, "KB")

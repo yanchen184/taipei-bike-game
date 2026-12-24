@@ -21,7 +21,7 @@ const NOON_SUN = new THREE.Color('#fff4e0')
 const LOW_SUN = new THREE.Color('#ffa65c')
 
 /** 晨昏的程度：0 = 白天或深夜、1 = 06:00 或 18:00 */
-function duskness(hour: number): number {
+export function duskness(hour: number): number {
   return Math.max(0, hour > 16 && hour < 20 ? 1 - Math.abs(hour - 18) / 2 : hour > 5 && hour < 7 ? 1 - Math.abs(hour - 6) : 0)
 }
 

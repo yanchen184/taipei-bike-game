@@ -38,6 +38,23 @@
 | pull request | build：`npm ci`、`npm test`、`npm run build` |
 | push 到 main | build 完成後，worker（wrangler 部署存檔 API＋冒煙測試）與 deploy（GitHub Pages）各自執行 |
 
+## 寫實街景試做
+
+單人模式的前 380 m（第一局起點起 5 段路）可換成寫實素材：標題頁勾「寫實街景試做」，或網址加 `?realistic=1`。沒開時不下載任何素材；連線房間不套用。
+
+| 項目 | 位置 |
+|------|------|
+| 程式 | `src/render/realistic/` |
+| 素材 | `src/assets/realistic/` |
+| 來源、作者、授權 | [docs/realistic-assets.md](docs/realistic-assets.md)，遊戲標題頁「素材來源」 |
+| 整局騎完的驗收 | `npx playwright test --config playwright.live.config.ts realistic` |
+
+![寫實街景前後對照](docs/images/realistic-trial/compare-1440.png)
+
+## 部署核對
+
+`https://bike.yanchen.app/version.txt` 是線上版本的 commit SHA。
+
 ## 畫面紀錄
 
 比賽中 HUD（上：調整前，下：調整後，桌機寬度字級放大）
