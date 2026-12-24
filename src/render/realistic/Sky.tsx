@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useEngine } from '../../game/EngineContext'
 import { gameHour, isNight } from '../../sim/clock'
@@ -85,7 +85,7 @@ export function Sky() {
   const dark = useRef<boolean | null>(null)
   const mapSize = Math.min(size.width, size.height) < SHADOW.smallScreen ? Math.min(shadow, SHADOW.small) : shadow
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const fog = scene.fog
     scene.environment = pbr ? kit.assets.environment : null
     scene.background = null

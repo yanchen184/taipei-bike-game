@@ -1,12 +1,9 @@
-import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useEngine } from '../../game/EngineContext'
 import { RealisticContext, type RealisticKit } from './context'
-import { realisticRequested } from './flag'
-import { FpsWatch, TIER_SPECS, quality, useQuality, type Quality } from './quality'
-
-/** 原本的畫面使用的像素比上限 */
-const CLASSIC_DPR = 2
+import { Warmup } from './Warmup'
+import { FpsWatch, quality, useQuality, useWantedQuality, type Quality } from './quality'
 
 /** 自動模式：實測 FPS 太低就降一級 */
 function AutoDegrade() {
@@ -17,6 +14,9 @@ function AutoDegrade() {
   return null
 }
 
+/** 換上新街景後，預熱用的場景再保留多久 */
+const WARM_KEEP_MS = 1000
+
 interface RealisticProviderProps {
   children: ReactNode
   /** 指定畫質；不給時依網址與設定 */
@@ -26,10 +26,11 @@ interface RealisticProviderProps {
 /** 載完之前與載入失敗時維持原本的畫面；換畫質時舊的畫到新的準備好為止 */
 export function RealisticProvider({ children, quality: fixed }: RealisticProviderProps) {
   const engine = useEngine()
-  const { setting, tier } = useQuality()
-  const wanted: Quality = fixed ?? (realisticRequested(window.location.search) ? tier : 'off')
-  const setDpr = useThree((s) => s.setDpr)
+  const { setting } = useQuality()
+  const wanted = useWantedQuality(fixed)
+  const [loaded, setLoaded] = useState<RealisticKit | null>(null)
   const [kit, setKit] = useState<RealisticKit | null>(null)
+  const [warm, setWarm] = useState<RealisticKit | null>(null)
   const shown = wanted === 'off' ? null : kit
 
   useEffect(() => {
@@ -38,8 +39,9 @@ export function RealisticProvider({ children, quality: fixed }: RealisticProvide
     import('./load')
       .then(({ loadKit }) => loadKit(engine.city, wanted))
       .then(
-        (loaded) => {
-          if (current) setKit(loaded)
+        (next) => {
+          if (current) setLoaded(next)
+          else next.dispose()
         },
         (e: unknown) => console.error('寫實街景載入失敗，維持原本的畫面', e),
       )
@@ -50,13 +52,18 @@ export function RealisticProvider({ children, quality: fixed }: RealisticProvide
 
   useEffect(() => () => kit?.dispose(), [kit])
 
+  const show = useCallback(() => setKit(loaded), [loaded])
+  // 換上後再留一下：預熱場景先拆掉的話，編好的著色器會跟著被釋放
   useEffect(() => {
-    setDpr(Math.min(window.devicePixelRatio, shown ? TIER_SPECS[shown.tier].dpr : CLASSIC_DPR))
-  }, [shown, setDpr])
+    if (!kit) return
+    const timer = setTimeout(() => setWarm(kit), WARM_KEEP_MS)
+    return () => clearTimeout(timer)
+  }, [kit])
 
   return (
     <RealisticContext value={shown}>
       {children}
+      {wanted !== 'off' && loaded && loaded !== warm && <Warmup key={loaded.tier} kit={loaded} onReady={show} />}
       {!fixed && setting === 'auto' && shown && <AutoDegrade key={shown.tier} />}
     </RealisticContext>
   )

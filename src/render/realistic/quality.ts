@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { realisticRequested } from './flag'
 
 export const TIERS = ['high', 'medium', 'low'] as const
 export type Tier = (typeof TIERS)[number]
@@ -27,7 +28,7 @@ export interface TierSpec {
 export const TIER_SPECS: Readonly<Record<Tier, TierSpec>> = {
   high: { dpr: 2, shadow: 2048, normals: true, pbr: true, details: true, near: 38, far: 190 },
   medium: { dpr: 1.5, shadow: 1024, normals: false, pbr: true, details: true, near: 22, far: 140 },
-  low: { dpr: 1, shadow: 0, normals: false, pbr: false, details: false, near: 8, far: 95 },
+  low: { dpr: 1, shadow: 0, normals: false, pbr: false, details: false, near: 20, far: 95 },
 }
 
 /** 低於這個 FPS 算跑不動 */
@@ -126,4 +127,18 @@ export const quality = {
 
 export function useQuality(): QualityState {
   return useSyncExternalStore(quality.subscribe, quality.get)
+}
+
+/** 要畫哪一種：有指定就照指定，否則依網址與設定 */
+export function useWantedQuality(fixed?: Quality): Quality {
+  const { tier } = useQuality()
+  return fixed ?? (realisticRequested(window.location.search) ? tier : 'off')
+}
+
+/** 原本的畫面使用的像素比上限 */
+const CLASSIC_DPR = 2
+
+/** 給 Canvas 的像素比範圍 */
+export function dprRange(wanted: Quality): [number, number] {
+  return [1, wanted === 'off' ? CLASSIC_DPR : TIER_SPECS[wanted].dpr]
 }

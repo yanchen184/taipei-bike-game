@@ -4,7 +4,8 @@ import { ENTRY, createRoom, startSolo } from './helpers'
 function trackAssets(page: Page): string[] {
   const urls: string[] = []
   page.on('request', (r) => {
-    if (r.url().includes('assets/realistic/')) urls.push(r.url())
+    // dev server 上帶 ?import 的是只有網址的 JS 模組，不是素材本身
+    if (r.url().includes('assets/realistic/') && !r.url().includes('?import')) urls.push(r.url())
   })
   return urls
 }

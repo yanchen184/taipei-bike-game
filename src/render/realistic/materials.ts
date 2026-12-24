@@ -115,7 +115,7 @@ export function createMaterials(assets: RealisticAssets, signs: THREE.Texture, s
   }
   const grass = fit(surface(assets, 'grass', 1))
   // 低畫質沒有天空反射，草地少了藍色：直接補在底色上
-  if (!spec.pbr) grass.color.setRGB(0.85, 0.8, 1.9)
+  if (!spec.pbr) grass.color.setRGB(0.95, 1.02, 5)
   return {
     asphalt: fit(breakTiling(surface(assets, 'asphalt', 0.9))),
     paving: fit(surface(assets, 'paving', 0.8)),

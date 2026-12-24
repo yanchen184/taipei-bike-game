@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { CRASH_SPEED, isDown, restingBike, stepBike } from './bike'
 import { ROAD_WIDTH, SIDEWALK, generateCity, roadCenter } from './city'
 import { collidersNear, isFree, rectsOverlap, NEAR_REACH } from './collide'
-import { createPlayer, mountBike, stepPlayer, WALK_RADIUS } from './player'
+import { createPlayer, enterCar, mountBike, stepPlayer, WALK_RADIUS } from './player'
 import { BIKE_SPEC } from './vehicle'
 
 const cities = [1, 20261009, 777].map(generateCity)
@@ -27,6 +27,15 @@ describe('路邊停放的車', () => {
     for (const city of cities) {
       expect(isFree(createPlayer(city).pos, WALK_RADIUS, city.colliders)).toBe(true)
       for (const home of city.homes) expect(isFree(home.door, WALK_RADIUS, city.colliders)).toBe(true)
+    }
+  })
+
+  test('開局上計程車直直往前開，不會被路邊的車卡住', () => {
+    for (const city of cities) {
+      let player = enterCar(createPlayer(city))!
+      const start = player.car.pos
+      for (let k = 0; k < 180; k++) player = stepPlayer(player, { forward: 1, right: 0, run: false, handbrake: false, cameraYaw: 0 }, 1 / 60, city)
+      expect(Math.hypot(player.car.pos.x - start.x, player.car.pos.z - start.z)).toBeGreaterThan(15)
     }
   })
 

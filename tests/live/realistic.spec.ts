@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { DebugRace } from '../../src/game/debug'
-import { snapshot } from '../e2e/helpers'
+import { createRoom, joinRoom, snapshot } from '../e2e/helpers'
 
 interface Point {
   x: number
@@ -134,4 +134,34 @@ test('寫實街景：單人從起點真的騎到終點', async ({ page, isMobile
   const race = (await currentRace(page))!
   expect(race.view.cp).toBe(race.checkpoints.length)
   expect(errors).toEqual([])
+})
+
+test('寫實街景：線上房間兩個分頁對騎一局', async ({ page, context, isMobile }, testInfo) => {
+  test.skip(isMobile, '桌面瀏覽器才跑雙分頁')
+  const browser = context.browser()!
+  const other = await browser.newContext({ baseURL: testInfo.project.use.baseURL })
+  const guest = await other.newPage()
+  const errors: string[] = []
+  for (const p of [page, guest]) p.on('pageerror', (e) => errors.push(e.message))
+  try {
+    await joinRoom(guest, '乙', await createRoom(page, '甲'))
+    for (const p of [page, guest]) {
+      await expect(p.getByTestId('room-player')).toHaveCount(2)
+      await p.waitForFunction(() => window.__taipei?.hasObject('realistic-street'), null, { timeout: 60_000 })
+    }
+    await page.getByTestId('race-ai-count').selectOption('0')
+    await page.getByTestId('race-start').click()
+    for (const p of [page, guest]) await expect.poll(async () => (await currentRace(p))?.view.phase, { timeout: 60_000 }).toBe('racing')
+    await page.screenshot({ path: testInfo.outputPath('online-start.png') })
+    await Promise.all([page, guest].map((p) => rideCourse(p, keyboard(p))))
+    for (const p of [page, guest]) await expect(p.getByTestId('race-results')).toBeVisible({ timeout: 60_000 })
+    await guest.screenshot({ path: testInfo.outputPath('online-results.png') })
+    for (const p of [page, guest]) {
+      const race = (await currentRace(p))!
+      expect(race.view.cp).toBe(race.checkpoints.length)
+    }
+    expect(errors).toEqual([])
+  } finally {
+    await other.close()
+  }
 })

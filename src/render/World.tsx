@@ -10,6 +10,7 @@ import { InteriorView } from './InteriorView'
 import { PlayerView } from './PlayerView'
 import { useRealistic } from './realistic/context'
 import type { Quality } from './realistic/quality'
+import { dprRange, useWantedQuality } from './realistic/quality'
 import { RealisticProvider } from './realistic/RealisticProvider'
 import { RemotePlayers } from './RemotePlayers'
 import { Signals } from './Signals'
@@ -69,7 +70,7 @@ export function World({ keyboard, ModeScene, onScene, quality }: WorldProps) {
   const initialSky = useMemo(() => `#${skyBackground(engine).getHexString()}`, [engine])
   return (
     // isolate：名牌的 z-index 只在畫面內比較，不會蓋住介面
-    <Canvas className="isolate" camera={{ fov: 60, near: 0.1, far: 1500 }} dpr={[1, 2]} style={{ background: initialSky }} data-testid="world" onCreated={({ scene }) => onScene(scene)}>
+    <Canvas className="isolate" camera={{ fov: 60, near: 0.1, far: 1500 }} dpr={dprRange(useWantedQuality(quality))} style={{ background: initialSky }} data-testid="world" onCreated={({ scene }) => onScene(scene)}>
       <GameLoop keyboard={keyboard} />
       <RealisticProvider quality={quality}>
         <Lighting indoors={homeId !== null} />
