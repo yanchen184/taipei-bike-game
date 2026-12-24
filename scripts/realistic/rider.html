@@ -1,0 +1,196 @@
+<!-- 把 Rocketbox 人物擺成騎車姿勢並烘成靜態網格：車手（上身＋24 格踩踏的腿）與機車騎士。由 scripts/realistic/bake.mjs 開啟 -->
+<body><script type="importmap">{"imports":{"three":"/nm/three/build/three.module.js","three/addons/":"/nm/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+const V = (x, y, z) => new THREE.Vector3(x, y, z)
+const PHASES = 24
+/** 與 scripts/realistic/models.mjs 的腳踏車相同：五通中心與曲柄長 */
+const BB = V(0, 0.295, -0.03), CRANK = 0.13, PEDAL_X = 0.115
+
+async function load(file) {
+  const g = (await new GLTFLoader().loadAsync(`/src/rb/${file}.glb`)).scene
+  g.updateMatrixWorld(true)
+  const bones = {}, skins = []
+  g.traverse((o) => { if (o.isBone) bones[o.name.replace(/^Bip01_?/, '')] = o; if (o.isSkinnedMesh) skins.push(o) })
+  const rest = new Map(Object.values(bones).map((b) => [b, { p: b.position.clone(), q: b.quaternion.clone() }]))
+  return { g, bones, skins, reset: () => { rest.forEach((r, b) => { b.position.copy(r.p); b.quaternion.copy(r.q) }); g.updateMatrixWorld(true) } }
+}
+const at = (b) => b.getWorldPosition(V())
+/** 以世界座標的旋轉轉動一根骨頭 */
+function turn(b, q) {
+  const parent = b.parent.getWorldQuaternion(new THREE.Quaternion())
+  b.quaternion.premultiply(parent.clone().invert().multiply(q).multiply(parent))
+  b.updateWorldMatrix(false, true)
+}
+const aim = (b, child, to) => turn(b, new THREE.Quaternion().setFromUnitVectors(at(child).sub(at(b)).normalize(), to.clone().sub(at(b)).normalize()))
+/** 兩節骨頭的 IK：end 到 target，中間關節朝 pole */
+function reach(a, b, c, target, pole) {
+  const A = at(a), l1 = A.distanceTo(at(b)), l2 = at(b).distanceTo(at(c)), d = Math.min(A.distanceTo(target), (l1 + l2) * 0.998)
+  const dir = target.clone().sub(A).normalize(), bend = pole.clone().sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize()
+  const cos = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)
+  aim(a, b, A.clone().add(dir.multiplyScalar(l1 * cos)).add(bend.multiplyScalar(l1 * Math.sqrt(1 - cos * cos))))
+  aim(b, c, target)
+}
+const X = V(1, 0, 0)
+const pitch = (b, angle) => turn(b, new THREE.Quaternion().setFromAxisAngle(X, angle))
+function curl(bones, angle) {
+  for (const side of ['L', 'R']) for (const [n, b] of Object.entries(bones)) {
+    if (!n.startsWith(`${side}_Finger`) || /Finger0/.test(n)) continue
+    const child = b.children.find((c) => c.isBone)
+    if (!child) continue
+    const along = at(child).sub(at(b)).normalize()
+    turn(b, new THREE.Quaternion().setFromAxisAngle(along.cross(V(0, -1, 0)).normalize(), angle))
+  }
+}
+/** 目前姿勢的蒙皮結果，轉成一般網格；keep 依三角形三點的主要骨頭篩選 */
+function bake(model, keep, material) {
+  const out = []
+  model.skins.forEach((m, k) => {
+    m.skeleton.update()
+    const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, J = g.attributes.skinIndex, W = g.attributes.skinWeight
+    const p = [], n = [], v = V(), w = V(), I = g.index.array, main = (i) => {
+      let best = 0
+      for (let c = 1; c < 4; c++) if (W.getComponent(i, c) > W.getComponent(i, best)) best = c
+      return m.skeleton.bones[J.getComponent(i, best)].name.replace(/^Bip01_?/, '')
+    }
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i); m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld)
+      w.fromBufferAttribute(P, i).addScaledVector(V().fromBufferAttribute(N, i), 0.001); m.applyBoneTransform(i, w); w.applyMatrix4(m.matrixWorld).sub(v).normalize()
+      p.push(...v.toArray()); n.push(...w.toArray())
+    }
+    const idx = []
+    for (let i = 0; i < I.length; i += 3) if (keep(main(I[i]), main(I[i + 1]), main(I[i + 2]))) idx.push(I[i], I[i + 1], I[i + 2])
+    if (!idx.length) return
+    const head = m.material.name.endsWith('head'), uv = []
+    for (let i = 0; i < U.count; i++) uv.push((U.getX(i) + (head ? 1 : 0)) / 2, U.getY(i))
+    out.push({ p, n, uv, idx })
+  })
+  const P = [], N = [], U = [], I = []
+  for (const o of out) { const s = P.length / 3; for (const [a, b] of [[P, o.p], [N, o.n], [U, o.uv]]) for (const x of b) a.push(x); for (const i of o.idx) I.push(i + s) }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I)
+  return new THREE.Mesh(g, material)
+}
+
+const renderer = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, antialias: true })
+renderer.setSize(1024, 1024)
+/** 在 UV 空間依站姿座標把皮膚改畫成車衣、車褲、襪子、鞋、手套；mode 1 輸出車衣遮罩 */
+async function paintKit(model, part, mode) {
+  const body = model.skins.find((m) => m.material.name.endsWith(part)), map = await new THREE.TextureLoader().loadAsync(`/src/rb/s1_${part}_color.png`)
+  map.flipY = false; map.colorSpace = THREE.NoColorSpace
+  model.reset(); body.skeleton.update()
+  const g = body.geometry.clone(), P = g.attributes.position, v = V()
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); body.applyBoneTransform(i, v); v.applyMatrix4(body.matrixWorld); P.setXYZ(i, v.x, v.y, v.z) }
+  const material = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, uniforms: { map: { value: map }, mode: { value: mode }, shift: { value: new THREE.Vector2() } },
+    vertexShader: 'varying vec2 vUv; varying vec3 vP; uniform vec2 shift; void main(){ vUv=uv; vP=position; gl_Position=vec4(uv.x*2.-1.+shift.x, 1.-uv.y*2.+shift.y, 0., 1.); }',
+    fragmentShader: `varying vec2 vUv; varying vec3 vP; uniform sampler2D map; uniform float mode;
+      void main(){
+        vec3 c = texture2D(map, vUv).rgb; float shade = clamp(dot(c, vec3(.3,.59,.11)) / .66, .7, 1.12); float x = abs(vP.x);
+        float arm = dot(vec2(x, vP.y) - vec2(.21, 1.43), vec2(.71, -.70)); float mask = 0.;
+        bool torso = vP.y > .945 && arm < .17 && !(x < .1 && vP.y > (vP.z > 0. ? 1.455 : 1.49));
+        if (torso) { mask = 1.; c = vec3(.92 * shade);
+          if (abs(vP.y - 1.27) < .035 && x < .3 && arm < .05) { mask = 0.; c = vec3(.95 * shade); }
+          if (abs(vP.y - 1.225) < .006 && x < .3 && arm < .05) { mask = 0.; c = vec3(.08); }
+          if (arm > .155 || vP.y < .957) { mask = 0.; c = vec3(.1); }
+          if (vP.z < -.03 && vP.y < 1.12 && (abs(vP.y - 1.115) < .003 || abs(x - .055) < .002)) { mask = 0.; c = vec3(.12); }
+        } else if (vP.y > .6 && x < .3) { c = vec3(.075, .078, .09) * shade; if (vP.y < .625) c = vec3(.02); }
+        else if (vP.y < .095) { c = vec3(.09) * shade; if (vP.y < .025) c = vec3(.6); else if (abs(vP.y - .06) < .008) c = vec3(.75); }
+        else if (vP.y < .235) c = vec3(.86) * shade;
+        else if (arm > .53) c = vec3(.09, .09, .1) * shade;
+        gl_FragColor = vec4(mode > .5 ? vec3(mask) : c, 1.);
+      }` })
+  const s = new THREE.Scene(), mesh = new THREE.Mesh(g, material), cam = new THREE.Camera()
+  mesh.frustumCulled = false; s.add(mesh)
+  renderer.autoClear = false; renderer.setClearColor(mode ? 0 : 0x555555); renderer.clear()
+  for (const [x, y] of [[4, 0], [-4, 0], [0, 4], [0, -4], [2, 2], [-2, -2], [2, -2], [-2, 2], [0, 0]]) { material.uniforms.shift.value.set(x / 512, y / 512); renderer.render(s, cam) }
+  const c = document.createElement('canvas'); c.width = c.height = 1024; c.getContext('2d').drawImage(renderer.domElement, 0, 0)
+  return c
+}
+const image = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = src })
+/** 左半身體、右半頭 */
+async function sheet(body, head) {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024
+  const g = c.getContext('2d'); g.fillRect(0, 0, 2048, 1024); g.drawImage(body, 0, 0); if (head) g.drawImage(head, 1024, 0)
+  return c
+}
+const post = (name, body) => fetch(`/out/${name}`, { method: 'POST', body })
+const png = (c) => new Promise((r) => c.toBlob(r))
+const preview = new THREE.Scene(); preview.background = new THREE.Color('#9ab')
+const tex = (c) => { const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; return t }
+
+// 車手
+const s1 = await load('s1')
+const kit = await sheet(await paintKit(s1, 'body', 0), await paintKit(s1, 'head', 0)), mask = await sheet(await paintKit(s1, 'body', 1), await paintKit(s1, 'head', 1))
+await post('rider-color.png', await png(kit)); await post('rider-mask.png', await png(mask))
+const LEG = /Thigh|Calf|Foot|Toe/
+function sit(model, hips, lean) {
+  const { bones: b } = model
+  model.reset()
+  const root = b.Pelvis.parent
+  root.position.add(root.parent.worldToLocal(at(b.Pelvis).add(hips.clone().sub(at(b.Pelvis)))).sub(root.parent.worldToLocal(at(b.Pelvis))))
+  model.g.updateMatrixWorld(true)
+  pitch(b.Pelvis, lean * 0.55)
+  pitch(b.Spine1, lean * 0.25); pitch(b.Spine2, lean * 0.2)
+  pitch(b.Neck, -lean * 0.35); pitch(b.Head, -lean * 0.4)
+}
+const riderOut = new THREE.Scene(), plain = (name) => new THREE.MeshStandardMaterial({ name })
+for (let k = 0; k < PHASES; k++) {
+  sit(s1, V(0, 1.0, -0.15), 0.86)
+  const { bones: b } = s1, angle = (k / PHASES) * Math.PI * 2
+  for (const [side, sx] of [['L', 1], ['R', -1]]) {
+    const a = angle + (sx > 0 ? Math.PI : 0), pedal = V(sx * PEDAL_X, BB.y - Math.sin(a) * CRANK, BB.z + Math.cos(a) * CRANK)
+    const toeDown = 0.28 + 0.16 * Math.sin(a - 0.6), ankle = pedal.clone().add(V(-sx * 0.01, 0.11 + Math.sin(toeDown) * 0.1, -0.1 * Math.cos(toeDown)))
+    reach(b[`${side}_Thigh`], b[`${side}_Calf`], b[`${side}_Foot`], ankle, V(sx * 0.12, 0.35, 1))
+    aim(b[`${side}_Foot`], b[`${side}_Toe0`], pedal.clone().add(V(0, 0.015, 0.02)))
+    reach(b[`${side}_UpperArm`], b[`${side}_Forearm`], b[`${side}_Hand`], V(sx * 0.265, 0.868, 0.475), V(sx * 0.7, -0.6, -0.3))
+    const finger = b[`${side}_Finger2`]
+    if (finger) aim(b[`${side}_Hand`], finger, V(sx * 0.265, 0.825, 0.6))
+  }
+  if (k === 0) {
+    curl(b, 0.55)
+    const torso = bake(s1, (...n) => n.some((x) => !LEG.test(x)), plain('torso')); torso.name = 'torso'; riderOut.add(torso)
+    const h = at(b.Head), q = b.Head.getWorldQuaternion(new THREE.Quaternion())
+    window.head = { p: h.toArray(), pelvis: at(b.Pelvis).toArray(), hand: at(b.L_Hand).toArray(), q: q.toArray() }
+  }
+  const legs = bake(s1, (...n) => n.every((x) => LEG.test(x)), plain('legs')); legs.name = `legs-${String(k).padStart(2, '0')}`; riderOut.add(legs)
+}
+await post('rider-raw.glb', await new GLTFExporter().parseAsync(riderOut, { binary: true }))
+
+// 機車騎士：坐姿固定
+const a1 = await load('a1'), clothes = await sheet(await image('/src/rb/a1_body_color.png'), await image('/src/rb/a1_head_color.png'))
+await post('scooter-rider-color.png', await png(clothes))
+sit(a1, V(0, 0.86, -0.26), 0.16)
+for (const [side, sx] of [['L', 1], ['R', -1]]) {
+  const { bones: b } = a1
+  reach(b[`${side}_Thigh`], b[`${side}_Calf`], b[`${side}_Foot`], V(sx * 0.13, 0.42, 0.17), V(sx * 0.35, 0.8, 1))
+  reach(b[`${side}_UpperArm`], b[`${side}_Forearm`], b[`${side}_Hand`], V(sx * 0.3, 1.13, 0.22), V(sx * 0.6, -1, -0.5))
+  aim(b[`${side}_Foot`], b[`${side}_Toe0`], at(b[`${side}_Foot`]).add(V(0, -0.09, 0.13)))
+}
+const keepAll = a1.skins.filter((m) => !m.material.name.endsWith('opacity')); a1.skins.splice(0, a1.skins.length, ...keepAll)
+const passenger = bake(a1, () => true, plain('rider')); passenger.name = 'rider'
+const scooterOut = new THREE.Scene(); scooterOut.add(passenger)
+window.scooterHead = at(a1.bones.Head).toArray()
+await post('scooter-rider-raw.glb', await new GLTFExporter().parseAsync(scooterOut, { binary: true }))
+
+// 預覽
+const bike = (await new GLTFLoader().setMeshoptDecoder((await import('three/addons/libs/meshopt_decoder.module.js')).MeshoptDecoder).loadAsync('/out/bicycle.glb')).scene
+const scooter = (await new GLTFLoader().setMeshoptDecoder((await import('three/addons/libs/meshopt_decoder.module.js')).MeshoptDecoder).loadAsync('/out/scooter.glb')).scene
+renderer.autoClear = true; renderer.setSize(1200, 1050); renderer.setScissorTest(true)
+const kitMat = new THREE.MeshStandardMaterial({ map: tex(kit), roughness: 0.8 }), clothMat = new THREE.MeshStandardMaterial({ map: tex(clothes), roughness: 0.85 })
+preview.add(new THREE.HemisphereLight('#fff', '#889', 2.2)); const sun = new THREE.DirectionalLight('#fff', 2.4); sun.position.set(2, 4, 3); preview.add(sun)
+const show = (objs, eye, look, x, y, w, h) => { objs.forEach((o) => preview.add(o)); const c = new THREE.PerspectiveCamera(32, w / h, 0.05, 50); c.position.set(...eye); c.lookAt(...look); renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.render(preview, c); objs.forEach((o) => preview.remove(o)) }
+const torso = riderOut.children[0], legs = riderOut.children.slice(1)
+for (const m of [torso, ...legs]) m.material = kitMat
+passenger.material = clothMat
+const set = (k) => [bike, torso.clone(), legs[k].clone()]
+show(set(0), [3.4, 1.2, 0.3], [0, 0.85, 0], 0, 525, 400, 525)
+show(set(6), [2.2, 1.6, 2.6], [0, 0.85, 0], 400, 525, 400, 525)
+show(set(12), [0.8, 1.9, -3.4], [0, 0.85, 0], 800, 525, 400, 525)
+show(set(18), [-3.4, 1.2, 0.3], [0, 0.85, 0], 0, 0, 400, 525)
+show([scooter, passenger], [3, 1.4, 1.6], [0, 0.85, 0], 400, 0, 400, 525)
+show([scooter, passenger], [-1.2, 1.7, -3.2], [0, 0.85, 0], 800, 0, 400, 525)
+document.body.style.margin = 0; document.body.append(renderer.domElement)
+window.done = JSON.stringify({ rider: window.head, scooter: window.scooterHead, bones: Object.keys(s1.bones).filter((n) => /Finger/.test(n)).slice(0, 6), legs: legs[0].geometry.index.count / 3, torso: torso.geometry.index.count / 3 })
+</script>
