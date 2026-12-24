@@ -1,0 +1,56 @@
+import { describe, expect, test } from 'vitest'
+import { createApp } from '../src/api'
+import { MAX_REPORTS, REPORTS_PER_HOUR, handleBenchRequest } from '../src/bench'
+import { memoryStorage } from './tickets'
+
+const URL = 'https://bike-api.yanchen.app/api/bench'
+const report = {
+  version: 'abc',
+  device: { ua: 'Mozilla/5.0', screen: [390, 844], viewport: [390, 700], dpr: 3, renderer: 'Apple GPU' },
+  runs: [{ id: 'classic', median: 60, low1: 41.2, frames: 3600, seconds: 60 }],
+}
+const post = (body: string, headers: Record<string, string> = {}) => new Request(URL, { method: 'POST', body, headers })
+
+describe('效能量測 API', () => {
+  test('存進去的量測讀得回來，多餘欄位不存', async () => {
+    const storage = memoryStorage()
+    const at = Date.parse('2026-12-24T10:00:00Z')
+    expect((await handleBenchRequest(post(JSON.stringify({ ...report, name: '阿明' })), storage, () => at)).status).toBe(201)
+    expect(await (await handleBenchRequest(new Request(URL), storage)).json()).toEqual({ reports: [{ at: '2026-12-24T10:00:00.000Z', ...report }] })
+  })
+
+  test('太大、不是 JSON、格式不符都不收', async () => {
+    const storage = memoryStorage()
+    expect((await handleBenchRequest(post('x'.repeat(5000)), storage)).status).toBe(413)
+    expect((await handleBenchRequest(post('{'), storage)).status).toBe(400)
+    expect((await handleBenchRequest(post('{}'), storage)).status).toBe(400)
+    expect(storage.map.size).toBe(0)
+  })
+
+  test('每小時筆數與保留筆數有上限', async () => {
+    const storage = memoryStorage()
+    let at = 0
+    const send = async () => (await handleBenchRequest(post(JSON.stringify(report)), storage, () => at)).status
+    for (let k = 0; k < REPORTS_PER_HOUR; k++) expect(await send()).toBe(201)
+    expect(await send()).toBe(429)
+    for (let k = 0; k < MAX_REPORTS; k++) {
+      at += 60 * 60 * 1000
+      expect(await send()).toBe(201)
+    }
+    expect((storage.map.get('reports') as unknown[]).length).toBe(MAX_REPORTS)
+  })
+
+  test('不用票證，但外來網站不能送', async () => {
+    const storage = memoryStorage()
+    const app = createApp({
+      verify: () => Promise.reject(new Error('不該驗票')),
+      allowedOrigins: ['https://bike.yanchen.app'],
+      dispatch: () => Promise.reject(new Error('不該轉給玩家')),
+      bench: (request) => handleBenchRequest(request, storage),
+    })
+    const ok = await app(post(JSON.stringify(report), { origin: 'https://bike.yanchen.app' }))
+    expect(ok.status).toBe(201)
+    expect(ok.headers.get('access-control-allow-origin')).toBe('https://bike.yanchen.app')
+    expect((await app(post(JSON.stringify(report), { origin: 'https://evil.example' }))).status).toBe(403)
+  })
+})

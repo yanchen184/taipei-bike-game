@@ -9,6 +9,7 @@ import { CityStatic } from './city/CityStatic'
 import { InteriorView } from './InteriorView'
 import { PlayerView } from './PlayerView'
 import { useTrial } from './realistic/context'
+import type { Quality } from './realistic/quality'
 import { TrialProvider } from './realistic/TrialProvider'
 import { RemotePlayers } from './RemotePlayers'
 import { Signals } from './Signals'
@@ -57,9 +58,11 @@ interface WorldProps {
   keyboard: Keyboard
   ModeScene: ComponentType
   onScene: (scene: THREE.Scene) => void
+  /** 指定畫質；不給時依網址與設定 */
+  quality?: Quality
 }
 
-export function World({ keyboard, ModeScene, onScene }: WorldProps) {
+export function World({ keyboard, ModeScene, onScene, quality }: WorldProps) {
   const engine = useEngine()
   const homeId = useHudField('homeId')
   // WebGL 畫出第一幀前，畫布底下先顯示同一個天空色
@@ -68,7 +71,7 @@ export function World({ keyboard, ModeScene, onScene }: WorldProps) {
     // isolate：名牌的 z-index 只在畫面內比較，不會蓋住介面
     <Canvas className="isolate" camera={{ fov: 60, near: 0.1, far: 1500 }} dpr={[1, 2]} style={{ background: initialSky }} data-testid="world" onCreated={({ scene }) => onScene(scene)}>
       <GameLoop keyboard={keyboard} />
-      <TrialProvider>
+      <TrialProvider quality={quality}>
         <Lighting indoors={homeId !== null} />
         <CameraRig />
         {/* 其他玩家與模式場景（AI、拱門）不用貼圖，不等貼圖載完：線上貼圖可能要 20 秒以上 */}

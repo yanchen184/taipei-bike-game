@@ -37,6 +37,7 @@ describe('L1 大廳登入：伺服器', () => {
       if (ticket !== 'good') throw new TicketError('票證簽章無效')
       return account()
     },
+    bench: () => Promise.reject(new Error('不該轉給量測')),
     allowedOrigins: ['https://bike.yanchen.app'],
     dispatch: async () => new Response('{}', { status: 200 }),
   })

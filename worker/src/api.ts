@@ -8,6 +8,7 @@ import { TicketError, type LobbyAccount } from './lobbyTicket'
 export const MAX_BODY_BYTES = 16 * 1024
 /** 拜訪紀錄上限：全城可拜訪住家遠少於此數 */
 export const MAX_VISITED = 500
+export const BENCH_PATH = '/api/bench'
 const SAVE_KEY = 'save'
 const USED_TICKETS_KEY = 'usedTickets'
 const CLOCK_SKEW_SECONDS = 30
@@ -85,7 +86,7 @@ export async function handleAccountRequest(account: LobbyAccount, request: Reque
 function corsHeaders(origin: string): Record<string, string> {
   return {
     'access-control-allow-origin': origin,
-    'access-control-allow-methods': 'GET, PUT, OPTIONS',
+    'access-control-allow-methods': 'GET, PUT, POST, OPTIONS',
     'access-control-allow-headers': 'authorization, content-type',
     'access-control-max-age': '600',
     vary: 'Origin',
@@ -102,16 +103,19 @@ interface AppOptions {
   verify: (ticket: string) => Promise<LobbyAccount>
   allowedOrigins: readonly string[]
   dispatch: (account: LobbyAccount, request: Request) => Promise<Response>
+  /** 效能量測，不需要票證 */
+  bench: (request: Request) => Promise<Response>
 }
 
 /** 沒帶 Origin 的請求（非瀏覽器）照常驗票；帶了但不在白名單就回 403 */
-export function createApp({ verify, allowedOrigins, dispatch }: AppOptions) {
+export function createApp({ verify, allowedOrigins, dispatch, bench }: AppOptions) {
   const allowed = new Set(allowedOrigins)
   return async (request: Request): Promise<Response> => {
     const origin = request.headers.get('origin')
     if (origin && !allowed.has(origin)) return errorResponse(403, '來源網站不在允許清單')
     const cors = origin ? corsHeaders(origin) : {}
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
+    if (new URL(request.url).pathname === BENCH_PATH) return withHeaders(await bench(request), cors)
 
     const header = request.headers.get('authorization') ?? ''
     const ticket = header.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : ''

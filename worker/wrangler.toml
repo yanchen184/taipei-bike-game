@@ -14,3 +14,11 @@ class_name = "PlayerStore"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["PlayerStore"]
+
+[[durable_objects.bindings]]
+name = "BENCH"
+class_name = "BenchStore"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["BenchStore"]
