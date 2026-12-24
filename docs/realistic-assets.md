@@ -1,6 +1,6 @@
 # 寫實街景素材
 
-單人模式加上 `?realistic=1`（標題頁「寫實街景試做」）時才下載，檔案在 `src/assets/realistic/`。遊戲內「素材來源」頁的資料在 `src/ui/creditList.ts`。
+單人與連線房間進場後才下載；`?realistic=0`（或標題頁取消「寫實街景」）時不下載，檔案在 `src/assets/realistic/`。遊戲內「素材來源」頁的資料在 `src/ui/creditList.ts`。
 
 ## Sketchfab（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）
 
@@ -19,11 +19,12 @@
 
 ## Microsoft Rocketbox（[MIT](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md)）
 
-已修改：減面、改畫車衣、自製騎車與踩踏姿勢。
+已修改：減面、改畫車衣、自製騎車、踩踏、走路與站立姿勢。
 
 | 遊戲檔案 | 用途 | 作品 | 作者 | 網址 |
 |---|---|---|---|---|
 | rider.glb、rider-color.webp、rider-mask.webp | 腳踏車選手 | Sports_Male_01 | Microsoft | https://github.com/microsoft/Microsoft-Rocketbox |
+| walker.glb（貼圖共用 rider-color.webp、rider-mask.webp） | 下車走路的人 | Sports_Male_01 | Microsoft | https://github.com/microsoft/Microsoft-Rocketbox |
 | scooter-rider.glb、scooter-rider-color.webp | 機車騎士 | Male_Adult_01 | Microsoft | https://github.com/microsoft/Microsoft-Rocketbox |
 
 ## Poly Haven（[CC0](https://polyhaven.com/license)）
@@ -65,4 +66,6 @@
 |---|---|
 | `python scripts/realistic/textures.py <原始檔資料夾> <輸出資料夾>` | 所有 webp 貼圖與 env.hdr |
 | `node scripts/realistic/bake.mjs <tree\|rider> <原始檔資料夾> <輸出資料夾>` | 樹與騎士的姿勢（輸入給 models.mjs） |
+| `node scripts/realistic/bake.mjs <kit\|walk> <原始檔資料夾> <輸出資料夾>` | 車衣貼圖與遮罩、走路的 13 個姿勢（輸入給 walker.mjs） |
+| `node scripts/realistic/walker.mjs <walker-raw.glb> <輸出資料夾> <node_modules>` | walker.glb |
 | `node scripts/realistic/models.mjs <原始檔資料夾> <輸出資料夾> <node_modules>` | 所有 glb；`<node_modules>` 需裝 @gltf-transform、sharp、meshoptimizer |

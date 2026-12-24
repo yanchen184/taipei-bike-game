@@ -2,6 +2,9 @@ import { defineConfig, devices } from '@playwright/test'
 
 const PORT = 5185
 
+/** 無頭 chromium 預設用軟體繪圖，寫實街景要用顯示卡才跑得動 */
+const GPU = { args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=default'] }
+
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: false,
@@ -13,7 +16,7 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}/`,
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: GPU } }],
   webServer: {
     command: `npx vite --host 127.0.0.1 --port ${PORT} --strictPort`,
     url: `http://127.0.0.1:${PORT}/`,

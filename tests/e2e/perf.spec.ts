@@ -34,6 +34,7 @@ function renderer(page: Page): Promise<string> {
 /** 自由逛街騎車前進時與比賽中各量一次，回傳兩者 */
 async function playAndMeasure(page: Page): Promise<{ roam: number; race: number }> {
   await startSolo(page)
+  await page.waitForFunction(() => window.__taipei!.hasObject('realistic-street'), null, { timeout: 30_000 })
   await page.keyboard.down('w')
   const roam = await measureFps(page)
   await page.keyboard.up('w')

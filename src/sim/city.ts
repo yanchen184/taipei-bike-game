@@ -1,5 +1,6 @@
 import { rect, pointInRect } from './collide'
 import { lightOffset } from './lights'
+import { buildParked } from './parked'
 import { createRng, hashSeed, shuffle, type Rng } from './rng'
 import type {
   Block,
@@ -75,6 +76,9 @@ const GIVEN_NAMES = ['志明', '春嬌', '淑芬', '家豪', '怡君', '俊傑',
 
 /** 朝外的朝向（前進方向 = (sin h, cos h)） */
 const SIDE_HEADING: Record<Side, number> = { n: Math.PI, s: 0, w: -Math.PI / 2, e: Math.PI / 2 }
+
+/** 開局位置（createPlayer）周圍不停車 */
+const SPAWN_AREA = rect(CITY_SIZE / 2 - 35, CITY_SIZE / 2 - 10, CITY_SIZE / 2 - 25, CITY_SIZE / 2 + 10)
 
 export function roadCenter(index: number): number {
   return ROAD_WIDTH / 2 + index * STRIDE
@@ -356,16 +360,18 @@ export function generateCity(seed: number): CityMap {
   props.push(...buildSidewalkProps(blocks, 'lamp', LAMP_SPACING / 2, LAMP_SPACING, SIDEWALK / 2))
   props.push(...buildSidewalkProps(blocks, 'streetTree', STREET_TREE_SPACING / 2, STREET_TREE_SPACING, SIDEWALK - STREET_TREE_CURB_GAP))
 
+  const parked = buildParked(blocks, SPAWN_AREA)
   const mrt = buildMrt()
   const signs = buildSigns(roads, intersections, blocks)
   const walls = buildWalls()
   const colliders = [
     ...buildings.map((b) => b.rect),
     ...props.flatMap((p) => (p.rect ? [p.rect] : [])),
+    ...parked.map((p) => p.rect),
     ...mrt.pillars,
     ...walls,
   ]
-  return { seed, size: CITY_SIZE, roads, intersections, blocks, buildings, props, homes, mrt, signs, walls, colliders }
+  return { seed, size: CITY_SIZE, roads, intersections, blocks, buildings, props, parked, homes, mrt, signs, walls, colliders }
 }
 
 function roadRect(road: Road): Rect {

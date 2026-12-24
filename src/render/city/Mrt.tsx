@@ -4,8 +4,8 @@ import type { CityMap } from '../../sim/types'
 import { Instanced, type Placement } from '../Instanced'
 import { plateFaces, plateWidth } from './Signs'
 
-const DECK_WIDTH = 8
-const DECK_THICKNESS = 1.2
+export const DECK_WIDTH = 8
+export const DECK_THICKNESS = 1.2
 const STATION_HEIGHT = 6
 const STATION_ROOF = 0.6
 const NAME_HEIGHT = 1.4
@@ -16,8 +16,8 @@ const concrete = new THREE.MeshLambertMaterial({ color: '#c5c3bd' })
 const station = new THREE.MeshLambertMaterial({ color: '#e8e6df' })
 const roof = new THREE.MeshLambertMaterial({ color: '#2f6f9f' })
 
-/** 高架捷運：沿某條南北向道路中線的橋面、橋墩與車站 */
-export function Mrt({ city }: { city: CityMap }) {
+/** 高架捷運：沿某條南北向道路中線的橋面、橋墩與車站；structure 為 false 時橋面與橋墩由寫實街景畫 */
+export function Mrt({ city, structure = true }: { city: CityMap; structure?: boolean }) {
   const { mrt } = city
   const road = city.roads.find((r) => r.id === mrt.roadId)
   const parts = useMemo(() => {
@@ -47,10 +47,14 @@ export function Mrt({ city }: { city: CityMap }) {
   if (!road) return null
   return (
     <group>
-      <mesh position={[road.center, mrt.height + DECK_THICKNESS / 2, city.size / 2]} material={concrete}>
-        <boxGeometry args={[DECK_WIDTH, DECK_THICKNESS, city.size]} />
-      </mesh>
-      <Instanced items={parts.pillars} material={concrete} />
+      {structure && (
+        <>
+          <mesh position={[road.center, mrt.height + DECK_THICKNESS / 2, city.size / 2]} material={concrete}>
+            <boxGeometry args={[DECK_WIDTH, DECK_THICKNESS, city.size]} />
+          </mesh>
+          <Instanced items={parts.pillars} material={concrete} />
+        </>
+      )}
       <Instanced items={parts.stations} material={station} />
       <Instanced items={parts.roofs} material={roof} />
       {parts.stations.map((s, k) => {

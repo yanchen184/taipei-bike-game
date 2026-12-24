@@ -9,6 +9,7 @@ import { OUTDOOR, blankNetState, canSee, writeInterpolated } from '../sim/sync'
 import { BikeModel, BikeRider } from './BikeModel'
 import { useNearCameraFade } from './nearFade'
 import { AvatarModel, TaxiModel } from './PlayerView'
+import { useRealistic } from './realistic/context'
 
 const COLORS = ['#e8554e', '#3fb950', '#a371f7', '#f0883e', '#39c5cf'] as const
 
@@ -26,6 +27,7 @@ function RemotePlayer({ online, uid, name, color, labelRoot }: RemotePlayerProps
   const bike = useRef<THREE.Group>(null)
   const label = useRef<THREE.Group>(null)
   const [shown] = useState(blankNetState)
+  const kit = useRealistic()
 
   useEffect(() => {
     online.store.rendered.set(uid, shown)
@@ -62,14 +64,20 @@ function RemotePlayer({ online, uid, name, color, labelRoot }: RemotePlayerProps
   return (
     <group name={`remote-${uid}`}>
       <group ref={car}>
-        <TaxiModel />
+        {kit ? <kit.Taxi /> : <TaxiModel />}
       </group>
       <group ref={avatar}>
-        <AvatarModel color={color} />
+        {kit ? <kit.Walker color={color} /> : <AvatarModel color={color} />}
       </group>
       <group ref={bike} name={`remote-bike-${uid}`} visible={false}>
-        <BikeModel color={color} />
-        <BikeRider color={color} />
+        {kit ? (
+          <kit.Cyclist color={color} />
+        ) : (
+          <>
+            <BikeModel color={color} />
+            <BikeRider color={color} />
+          </>
+        )}
       </group>
       <group ref={label}>
         <Html center portal={labelRoot}>

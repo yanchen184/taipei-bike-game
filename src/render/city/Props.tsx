@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import type { Prop } from '../../sim/types'
+import type { Parked, ParkedKind, Prop } from '../../sim/types'
 import { Instanced, type Placement } from '../Instanced'
 import { glow } from '../materials'
+import { SIDEWALK_HEIGHT } from './heights'
 
 const LAMP_HEIGHT = 6
 const LAMP_HEAD = 0.5
@@ -77,4 +78,22 @@ export function Props({ props }: { props: readonly Prop[] }) {
       <Instanced items={layout.heads} material={glow.lampHead} />
     </group>
   )
+}
+
+const paint = new THREE.MeshLambertMaterial({ color: '#ffffff' })
+/** 停在路邊的車與街道物件：寬、高、長 */
+const PARKED_SIZE: Record<ParkedKind, readonly [number, number, number]> = { car: [1.75, 1.35, 4.3], scooter: [0.5, 1.05, 1.65], cart: [1.7, 1.6, 1], box: [0.9, 1.2, 0.5] }
+const PARKED_COLORS = ['#e9e9e6', '#3a3d42', '#a9adb1', '#a53a3a', '#3a6493', '#d8c9a0'] as const
+
+/** 原本畫面的路邊停車：與寫實街景同一批位置，撞得到的東西都看得到 */
+export function ParkedBoxes({ parked }: { parked: readonly Parked[] }) {
+  const items = useMemo(
+    () =>
+      parked.map(({ kind, pos, heading, luck }): Placement => {
+        const [sx, sy, sz] = PARKED_SIZE[kind]
+        return { x: pos.x, y: SIDEWALK_HEIGHT, z: pos.z, sx, sy, sz, rotY: heading, color: PARKED_COLORS[Math.floor(luck * 331) % PARKED_COLORS.length]! }
+      }),
+    [parked],
+  )
+  return <Instanced items={items} material={paint} />
 }

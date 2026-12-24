@@ -189,15 +189,9 @@ function Tower({ building }: { building: Building }) {
   )
 }
 
-interface BuildingsProps {
-  buildings: readonly Building[]
-  /** false 時招牌由別的元件畫 */
-  signs: boolean
-}
-
-export function Buildings({ buildings, signs: withSigns }: BuildingsProps) {
+export function Buildings({ buildings }: { buildings: readonly Building[] }) {
   const layout = useMemo(() => layoutBuildings(buildings), [buildings])
-  const signs = useMemo(() => (withSigns ? layoutSigns(buildings) : []), [buildings, withSigns])
+  const signs = useMemo(() => layoutSigns(buildings), [buildings])
   const towers = buildings.filter((b) => b.kind === 'tower')
   const { groundFloor } = texturedMaterials()
   return (

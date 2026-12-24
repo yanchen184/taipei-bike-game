@@ -1,0 +1,61 @@
+<!-- 把 Rocketbox 人物擺成走路的一圈姿勢並烘成靜態網格。由 scripts/realistic/bake.mjs 開啟 -->
+<body><script type="importmap">{"imports":{"three":"/nm/three/build/three.module.js","three/addons/":"/nm/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { V, aim, at, bake, curl, pitch, reach } from './pose.js'
+import { loadFbx } from './fbx.js'
+const PHASES = 12
+/** 一圈（左右各一步）前進的距離要與遊戲的 STRIDE 相同 */
+const STRIDE = 1.7, HALF = STRIDE / 4, ANKLE = 0.09
+
+const man = await loadFbx('/src/rb/Sports_Male_01.fbx'), { g, bones: b } = man
+/** 0–0.5 腳踩在地上往後，0.5–1 離地往前擺 */
+function foot(t) {
+  const u = t % 1
+  if (u < 0.5) return { z: HALF * (1 - 4 * u), y: ANKLE + (u > 0.38 ? (u - 0.38) * 0.7 : 0), pitch: u > 0.38 ? (u - 0.38) * 4 : 0 }
+  const s = (u - 0.5) * 2
+  return { z: -HALF * Math.cos(s * Math.PI), y: ANKLE + 0.085 * (1 - s) + 0.13 * Math.sin(s * Math.PI), pitch: 0.48 * (1 - s) - 0.25 * s }
+}
+const scene = new THREE.Scene(), hipY = at(b.Pelvis).y
+// 站姿：手臂放下
+man.reset()
+for (const [side, sx] of [['L', 1], ['R', -1]]) {
+  const shoulder = at(b[`${side}_UpperArm`])
+  reach(b[`${side}_UpperArm`], b[`${side}_Forearm`], b[`${side}_Hand`], shoulder.clone().add(V(sx * 0.08, -0.5, 0.05)), V(sx * 0.3, -0.2, -1))
+}
+curl(b, 0.6)
+const stand = bake(man, () => true, new THREE.MeshStandardMaterial({ name: 'walk' }))
+stand.name = 'stand'
+scene.add(stand)
+for (let k = 0; k < PHASES; k++) {
+  man.reset()
+  const t = k / PHASES, root = b.Pelvis.parent, drop = V(0, -0.045 + 0.02 * Math.cos(t * Math.PI * 4 + 0.6), 0)
+  root.position.add(root.parent.worldToLocal(drop.clone()).sub(root.parent.worldToLocal(V(0, 0, 0))))
+  g.updateMatrixWorld(true)
+  pitch(b.Spine1, 0.07)
+  for (const [side, sx, shift] of [['L', 1, 0], ['R', -1, 0.5]]) {
+    const f = foot(t + shift), hip = at(b[`${side}_Thigh`]), ankle = V(sx * 0.075, f.y, f.z - 0.03)
+    reach(b[`${side}_Thigh`], b[`${side}_Calf`], b[`${side}_Foot`], ankle, V(sx * 0.06, 0.1, 1))
+    aim(b[`${side}_Foot`], b[`${side}_Toe0`], ankle.clone().add(V(sx * 0.02, -0.065 - Math.sin(f.pitch) * 0.12, 0.13 * Math.cos(f.pitch))))
+    const swing = Math.cos((t + shift) * Math.PI * 2 + Math.PI), shoulder = at(b[`${side}_UpperArm`])
+    reach(b[`${side}_UpperArm`], b[`${side}_Forearm`], b[`${side}_Hand`], shoulder.clone().add(V(sx * 0.07, -0.44 + 0.06 * Math.max(0, swing), 0.06 + swing * 0.26)), V(sx * 0.35, -0.2, -1))
+  }
+  curl(b, 0.6)
+  const body = bake(man, () => true, new THREE.MeshStandardMaterial({ name: 'walk' }))
+  body.name = `walk-${String(k).padStart(2, '0')}`
+  scene.add(body)
+}
+await fetch('/out/walker-raw.glb', { method: 'POST', body: await new GLTFExporter().parseAsync(scene, { binary: true }) })
+
+const renderer = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, antialias: true })
+renderer.setSize(1200, 1050); renderer.setClearColor('#9ab')
+const map = await new THREE.TextureLoader().loadAsync('/kit/rider-color.webp')
+map.flipY = false; map.colorSpace = THREE.SRGBColorSpace
+scene.add(new THREE.HemisphereLight('#fff', '#889', 2.6)); const sun = new THREE.DirectionalLight('#fff', 2); sun.position.set(2, 4, 3); scene.add(sun)
+scene.children.filter((o) => o.isMesh).forEach((o, k) => { o.material = new THREE.MeshStandardMaterial({ map, roughness: 0.8 }); o.position.set(0, k < 7 ? 2.05 : 0, (k % 7) * 1) })
+const camera = new THREE.PerspectiveCamera(20, 1200 / 1050, 0.1, 100); camera.position.set(17, 3, 3); camera.lookAt(0, 1.95, 2.9)
+renderer.render(scene, camera)
+document.body.style.margin = 0; document.body.append(renderer.domElement)
+window.done = JSON.stringify({ hipY, materials: man.skins.map((m) => m.material.name), triangles: scene.children[0].geometry.index.count / 3 })
+</script></body>

@@ -2,15 +2,17 @@ import type * as THREE from 'three'
 import { BLOCK_SIZE, ROAD_WIDTH, SIDEWALK } from '../../sim/city'
 import type { CityMap } from '../../sim/types'
 import { crosswalks, roadMarkings } from '../city/Ground'
+import { DECK_THICKNESS, DECK_WIDTH } from '../city/Mrt'
 import { SIDEWALK_HEIGHT } from '../city/heights'
 import type { Placement } from '../Instanced'
 import { GeometryBuilder } from './builder'
-import { frontagePoint, type TrialZone } from './zone'
+import { SIDES, frontagePoint } from '../../sim/parked'
 
 const ASPHALT_TILE = 5
 const PAVING_TILE = 2.4
 const GRASS_TILE = 2.5
 const WEAR_TILE = 3.5
+const VIADUCT_TILE = 3
 const CURB = 0.18
 /** 蓋在原本的柏油上方；標線材質另外用 polygonOffset 疊在上面 */
 const ROAD_Y = 0.02
@@ -28,6 +30,8 @@ export interface GroundGeometry {
   grass: THREE.BufferGeometry
   curb: THREE.BufferGeometry
   paint: THREE.BufferGeometry
+  /** 高架捷運的橋面與橋墩 */
+  viaduct: THREE.BufferGeometry
 }
 
 function paintMark(g: GeometryBuilder, p: Placement, color: string): void {
@@ -40,13 +44,22 @@ function scatter(k: number): number {
   return s - Math.floor(s)
 }
 
-export function buildGround(city: CityMap, zone: TrialZone): GroundGeometry {
-  const [asphalt, paving, grass, curb, paint] = Array.from({ length: 5 }, () => new GeometryBuilder()) as [GeometryBuilder, GeometryBuilder, GeometryBuilder, GeometryBuilder, GeometryBuilder]
-  const { minX, minZ, maxX, maxZ } = zone.rect
-  const step = 32
-  for (let x = minX; x < maxX; x += step) for (let z = minZ; z < maxZ; z += step) asphalt.floor(x, z, Math.min(maxX, x + step), Math.min(maxZ, z + step), ROAD_Y, ASPHALT_TILE)
+function buildViaduct({ mrt, roads, size }: CityMap): THREE.BufferGeometry {
+  const out = new GeometryBuilder()
+  const center = roads.find((r) => r.id === mrt.roadId)!.center
+  const half = DECK_WIDTH / 2
+  out.box(center - half, 0, center + half, size, mrt.height, mrt.height + DECK_THICKNESS, VIADUCT_TILE)
+  out.quad([[center - half, mrt.height, 0], [center + half, mrt.height, 0], [center + half, mrt.height, size], [center - half, mrt.height, size]], [0, 0, DECK_WIDTH / VIADUCT_TILE, size / VIADUCT_TILE], '#a9a7a1')
+  for (const p of mrt.pillars) out.box(p.minX, p.minZ, p.maxX, p.maxZ, 0, mrt.height, VIADUCT_TILE)
+  return out.build()
+}
 
-  for (const block of zone.blocks) {
+export function buildGround(city: CityMap): GroundGeometry {
+  const [asphalt, paving, grass, curb, paint] = Array.from({ length: 5 }, () => new GeometryBuilder()) as [GeometryBuilder, GeometryBuilder, GeometryBuilder, GeometryBuilder, GeometryBuilder]
+  const step = 40
+  for (let x = 0; x < city.size; x += step) for (let z = 0; z < city.size; z += step) asphalt.floor(x, z, Math.min(city.size, x + step), Math.min(city.size, z + step), ROAD_Y, ASPHALT_TILE)
+
+  for (const block of city.blocks) {
     const r = block.rect
     const [x0, z0, x1, z1] = [r.minX - SIDEWALK, r.minZ - SIDEWALK, r.maxX + SIDEWALK, r.maxZ + SIDEWALK]
     curb.box(x0, z0, x1, z1, 0, SIDEWALK_HEIGHT, 2, '#c4c2bb')
@@ -55,15 +68,15 @@ export function buildGround(city: CityMap, zone: TrialZone): GroundGeometry {
   }
 
   const marks = roadMarkings(city)
-  const inside = (p: Placement) => zone.contains({ x: p.x, z: p.z })
-  marks.white.filter(inside).forEach((p) => paintMark(paint, p, WHITE))
-  marks.yellow.filter(inside).forEach((p) => paintMark(paint, p, YELLOW))
-  crosswalks(city).filter(inside).forEach((p) => paintMark(paint, p, WHITE))
+  marks.white.forEach((p) => paintMark(paint, p, WHITE))
+  marks.yellow.forEach((p) => paintMark(paint, p, YELLOW))
+  crosswalks(city).forEach((p) => paintMark(paint, p, WHITE))
 
   const lane = ROAD_WIDTH / 2 - SIDEWALK
-  zone.frontages.forEach((f, k) => {
+  const frontages = city.blocks.flatMap((block) => SIDES.map((side) => ({ block, side })))
+  frontages.forEach(({ block, side }, k) => {
     const strip = (a0: number, a1: number, o0: number, o1: number, color: string) => {
-      const [p, q] = [frontagePoint(f, a0, o0), frontagePoint(f, a1, o1)]
+      const [p, q] = [frontagePoint(block.rect, side, a0, o0), frontagePoint(block.rect, side, a1, o1)]
       paint.floor(Math.min(p.x, q.x), Math.min(p.z, q.z), Math.max(p.x, q.x), Math.max(p.z, q.z), PAINT_Y, WEAR_TILE, color)
     }
     strip(1, BLOCK_SIZE - 1, SIDEWALK + 0.06, SIDEWALK + 0.18, RED)
@@ -76,5 +89,5 @@ export function buildGround(city: CityMap, zone: TrialZone): GroundGeometry {
       strip(m, m + 0.62, o + 1.4, o + 2.02, MANHOLE)
     }
   })
-  return { asphalt: asphalt.build(), paving: paving.build(), grass: grass.build(), curb: curb.build(), paint: paint.build() }
+  return { viaduct: buildViaduct(city), asphalt: asphalt.build(), paving: paving.build(), grass: grass.build(), curb: curb.build(), paint: paint.build() }
 }

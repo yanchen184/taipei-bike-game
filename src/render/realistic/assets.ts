@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import type { TierSpec } from './quality'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
 const urls = import.meta.glob<string>('../../assets/realistic/*', { eager: true, query: '?url', import: 'default' })
@@ -12,10 +13,14 @@ function url(file: string): string {
 }
 
 const COLOR_MAPS = ['asphalt-color', 'paving-color', 'concrete-color', 'grass-color', 'facade-tile-color', 'facade-plaster-color', 'shops-color', 'sky', 'air-conditioner', 'leaves-color', 'bark-color', 'rider-color', 'scooter-rider-color'] as const
-const DATA_MAPS = ['asphalt-normal', 'asphalt-orm', 'paving-normal', 'paving-orm', 'concrete-normal', 'concrete-orm', 'grass-normal', 'grass-orm', 'facade-tile-normal', 'facade-tile-orm', 'facade-plaster-normal', 'facade-plaster-orm', 'shops-orm', 'paint-wear', 'grille', 'leaves-alpha', 'rider-mask'] as const
-const MODELS = ['car-sedan', 'car-suv', 'car-hatch', 'scooter', 'scooter-rider', 'food-cart', 'electric-box', 'bicycle', 'helmet', 'rider', 'tree'] as const
+const NORMAL_MAPS = ['asphalt-normal', 'paving-normal', 'concrete-normal', 'grass-normal', 'facade-tile-normal', 'facade-plaster-normal'] as const
+const ORM_MAPS = ['asphalt-orm', 'paving-orm', 'concrete-orm', 'grass-orm', 'facade-tile-orm', 'facade-plaster-orm', 'shops-orm'] as const
+const SHAPE_MAPS = ['paint-wear', 'grille', 'leaves-alpha', 'rider-mask'] as const
+const MODELS = ['car-sedan', 'car-suv', 'car-hatch', 'scooter', 'scooter-rider', 'food-cart', 'electric-box', 'bicycle', 'helmet', 'rider', 'walker', 'tree'] as const
 
-export type TextureId = (typeof COLOR_MAPS)[number] | (typeof DATA_MAPS)[number]
+type RequiredTexture = (typeof COLOR_MAPS)[number] | (typeof SHAPE_MAPS)[number]
+type DetailTexture = (typeof NORMAL_MAPS)[number] | (typeof ORM_MAPS)[number]
+export type TextureId = RequiredTexture | DetailTexture
 export type ModelId = (typeof MODELS)[number]
 
 /** 模型的一個部位；paint 由遊戲上色，名稱結尾 -far 是遠處用的低面數版本 */
@@ -25,7 +30,8 @@ export interface ModelPart {
 }
 
 export interface RealisticAssets {
-  textures: Readonly<Record<TextureId, THREE.Texture>>
+  /** 法線與粗糙度貼圖只有需要的畫質才下載 */
+  textures: Readonly<Record<RequiredTexture, THREE.Texture> & Partial<Record<DetailTexture, THREE.Texture>>>
   models: Readonly<Record<ModelId, ReadonlyMap<string, ModelPart>>>
   environment: THREE.DataTexture
 }
@@ -66,28 +72,39 @@ async function loadTexture(loader: THREE.TextureLoader, id: TextureId, color: bo
   return texture
 }
 
-let loading: Promise<RealisticAssets> | null = null
+type TextureEntries = readonly (readonly [TextureId, THREE.Texture])[]
 
-/** 下載全部寫實素材；重複呼叫回傳同一個 Promise，失敗後可再試 */
-export function loadRealisticAssets(): Promise<RealisticAssets> {
-  loading ??= (async () => {
-    const textures = new THREE.TextureLoader()
-    const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    const [color, data, models, environment] = await Promise.all([
-      Promise.all(COLOR_MAPS.map(async (id) => [id, await loadTexture(textures, id, true)] as const)),
-      Promise.all(DATA_MAPS.map(async (id) => [id, await loadTexture(textures, id, false)] as const)),
-      Promise.all(MODELS.map(async (id) => [id, await loadModel(gltf, id)] as const)),
-      new HDRLoader().loadAsync(url('env.hdr')),
-    ])
-    environment.mapping = THREE.EquirectangularReflectionMapping
-    return {
-      textures: Object.fromEntries([...color, ...data]) as RealisticAssets['textures'],
-      models: Object.fromEntries(models) as RealisticAssets['models'],
-      environment,
-    }
-  })().catch((e: unknown) => {
-    loading = null
-    throw e
-  })
-  return loading
+const loader = new THREE.TextureLoader()
+const loadMaps = (ids: readonly TextureId[], color: boolean): Promise<TextureEntries> => Promise.all(ids.map(async (id) => [id, await loadTexture(loader, id, color)] as const))
+
+/** 重複呼叫回傳同一個 Promise，失敗後可再試 */
+function once<T>(load: () => Promise<T>): () => Promise<T> {
+  let loading: Promise<T> | null = null
+  return () => {
+    loading ??= load().catch((e: unknown) => {
+      loading = null
+      throw e
+    })
+    return loading
+  }
+}
+
+const loadBase = once(async () => {
+  const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const [color, shapes, models, environment] = await Promise.all([
+    loadMaps(COLOR_MAPS, true),
+    loadMaps(SHAPE_MAPS, false),
+    Promise.all(MODELS.map(async (id) => [id, await loadModel(gltf, id)] as const)),
+    new HDRLoader().loadAsync(url('env.hdr')),
+  ])
+  environment.mapping = THREE.EquirectangularReflectionMapping
+  return { textures: [...color, ...shapes], models: Object.fromEntries(models) as RealisticAssets['models'], environment }
+})
+const loadOrm = once(() => loadMaps(ORM_MAPS, false))
+const loadNormals = once(() => loadMaps(NORMAL_MAPS, false))
+
+/** 下載這一級畫質需要的素材 */
+export async function loadRealisticAssets(spec: TierSpec): Promise<RealisticAssets> {
+  const [base, orm, normals] = await Promise.all([loadBase(), spec.pbr ? loadOrm() : [], spec.normals ? loadNormals() : []])
+  return { ...base, textures: Object.fromEntries([...base.textures, ...orm, ...normals]) as RealisticAssets['textures'] }
 }

@@ -73,6 +73,19 @@ export interface Prop {
   rect?: Rect
 }
 
+export type ParkedKind = 'car' | 'scooter' | 'cart' | 'box'
+
+/** 停在路邊不會動的車與街道物件 */
+export interface Parked {
+  kind: ParkedKind
+  pos: Vec2
+  /** 車頭朝向；攤販與變電箱為面向馬路的方向 */
+  heading: number
+  /** 0–1，決定車款與顏色 */
+  luck: number
+  rect: Rect
+}
+
 export interface Home {
   id: string
   address: string
@@ -117,11 +130,12 @@ export interface CityMap {
   blocks: Block[]
   buildings: Building[]
   props: Prop[]
+  parked: Parked[]
   homes: Home[]
   mrt: Mrt
   signs: Sign[]
   walls: Rect[]
-  colliders: Rect[]
+  colliders: readonly Rect[]
 }
 
 export interface Pose {

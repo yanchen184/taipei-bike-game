@@ -1,5 +1,5 @@
 import { CAR_LANE_OFFSET, ROAD_WIDTH, SIDEWALK, nearestRoadPose } from './city'
-import { isFree, resolveCircle, type Circle } from './collide'
+import { collidersNear, isFree, resolveCircle, type Circle } from './collide'
 import type { CityMap, Pose, Vec2 } from './types'
 import { NO_AID, type Aid } from './aid'
 import { moveBike, restingBike, type BikeState } from './bike'
@@ -14,8 +14,8 @@ export const MAX_SPEED = CAR_SPEC.maxSpeed
 export const MAX_REVERSE = CAR_SPEC.maxReverse
 /** 下車位置與車身之間的空隙 */
 const EXIT_GAP = 0.4
-/** 開局時計程車從汽車道往路邊移的距離：車身中線離人行道 1 m */
-const SPAWN_CAR_SHIFT = ROAD_WIDTH / 2 - SIDEWALK - 1 - CAR_LANE_OFFSET
+/** 開局時計程車從汽車道往路邊移的距離：車身中線離人行道 1.5 m */
+const SPAWN_CAR_SHIFT = ROAD_WIDTH / 2 - SIDEWALK - 1.5 - CAR_LANE_OFFSET
 /** 開局時角色從汽車道往路邊移的距離：站在人行道中線 */
 const SPAWN_WALKER_SHIFT = ROAD_WIDTH / 2 - SIDEWALK / 2 - CAR_LANE_OFFSET
 
@@ -108,13 +108,14 @@ export function stepPlayer(
   obstacles: readonly Circle[] = [],
   aid: Aid = NO_AID,
 ): PlayerState {
+  const map = { ...city, colliders: collidersNear(city.colliders, state.pos) }
   const count = substeps(modeMaxSpeed(state, aid), dt)
   const sub = dt / count
   let s = state
   for (let k = 0; k < count; k++) {
-    if (s.mode === 'drive') s = stepDrive(s, input, sub, city, obstacles)
-    else if (s.mode === 'bike') s = stepBike(s, input, sub, city, obstacles, aid)
-    else s = stepWalk(s, input, sub, city.colliders)
+    if (s.mode === 'drive') s = stepDrive(s, input, sub, map, obstacles)
+    else if (s.mode === 'bike') s = stepBike(s, input, sub, map, obstacles, aid)
+    else s = stepWalk(s, input, sub, map.colliders)
   }
   return s
 }

@@ -40,9 +40,9 @@ export const ASSET_CREDITS: readonly CreditGroup[] = [
     source: 'Microsoft Rocketbox',
     license: 'MIT',
     licenseUrl: 'https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md',
-    changes: '已修改：減面、改畫車衣、自製騎車與踩踏姿勢',
+    changes: '已修改：減面、改畫車衣、自製騎車、踩踏、走路與站立姿勢',
     items: [
-      { title: 'Sports_Male_01', author: 'Microsoft', url: 'https://github.com/microsoft/Microsoft-Rocketbox', use: '腳踏車選手' },
+      { title: 'Sports_Male_01', author: 'Microsoft', url: 'https://github.com/microsoft/Microsoft-Rocketbox', use: '腳踏車選手、走路的人' },
       { title: 'Male_Adult_01', author: 'Microsoft', url: 'https://github.com/microsoft/Microsoft-Rocketbox', use: '機車騎士' },
     ],
   },

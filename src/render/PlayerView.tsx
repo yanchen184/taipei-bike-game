@@ -4,7 +4,7 @@ import type * as THREE from 'three'
 import { useEngine } from '../game/EngineContext'
 import { BikeModel, BikeRider } from './BikeModel'
 import { glow } from './materials'
-import { useTrial } from './realistic/context'
+import { useRealistic } from './realistic/context'
 
 const WHEELS: readonly (readonly [number, number])[] = [
   [-0.95, 1.4],
@@ -67,7 +67,7 @@ export function AvatarModel({ color = PLAYER_COLOR }: { color?: string }) {
 /** 自己的車、腳踏車與角色；室內時不畫車 */
 export function PlayerView() {
   const engine = useEngine()
-  const trial = useTrial()
+  const kit = useRealistic()
   const car = useRef<THREE.Group>(null)
   const avatar = useRef<THREE.Group>(null)
   const bike = useRef<THREE.Group>(null)
@@ -100,11 +100,11 @@ export function PlayerView() {
   return (
     <group>
       <group ref={car} name="player-car">
-        {trial ? <trial.Taxi /> : <TaxiModel />}
+        {kit ? <kit.Taxi /> : <TaxiModel />}
       </group>
       <group ref={bike} name="player-bike">
-        {trial ? (
-          <trial.Cyclist color={PLAYER_COLOR} rider={rider} />
+        {kit ? (
+          <kit.Cyclist color={PLAYER_COLOR} rider={rider} />
         ) : (
           <>
             <BikeModel />
@@ -115,7 +115,7 @@ export function PlayerView() {
         )}
       </group>
       <group ref={avatar} name="player-avatar">
-        <AvatarModel />
+        {kit ? <kit.Walker color={PLAYER_COLOR} /> : <AvatarModel />}
       </group>
     </group>
   )
