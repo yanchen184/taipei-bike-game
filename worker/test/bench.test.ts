@@ -23,6 +23,34 @@ describe('效能量測 API', () => {
     expect(await (await handleBenchRequest(new Request(URL), storage)).json()).toEqual({ reports: [{ at: '2026-12-24T10:00:00.000Z', updated: '2026-12-24T10:00:00.000Z', ...report }] })
   })
 
+  test('帶 id 只讀那一筆，回應不可快取', async () => {
+    const storage = memoryStorage()
+    for (const id of ['one', 'two']) await handleBenchRequest(post(JSON.stringify({ ...report, id })), storage)
+    const read = async (id: string) => handleBenchRequest(new Request(`${URL}?id=${id}`), storage)
+    expect(((await (await read('one')).json()) as { reports: { id: string }[] }).reports.map((r) => r.id)).toEqual(['one'])
+    expect(await (await read('none')).json()).toEqual({ reports: [] })
+    expect((await read('one')).headers.get('cache-control')).toBe('no-store')
+  })
+
+  test('內容還在上傳時有別台送完，兩筆都留著', async () => {
+    const storage = memoryStorage()
+    let finish = () => undefined as void
+    const slow = new ReadableStream<Uint8Array>({
+      start(controller) {
+        finish = () => {
+          controller.enqueue(new TextEncoder().encode(JSON.stringify({ ...report, id: 'slow' })))
+          controller.close()
+        }
+      },
+    })
+    const pending = handleBenchRequest(new Request(URL, { method: 'POST', body: slow, duplex: 'half' } as RequestInit), storage)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    await handleBenchRequest(post(JSON.stringify({ ...report, id: 'fast' })), storage)
+    finish()
+    expect((await pending).status).toBe(201)
+    expect((storage.map.get('reports') as { id: string }[]).map((r) => r.id).sort()).toEqual(['fast', 'slow'])
+  })
+
   test('太大、不是 JSON、格式不符都不收', async () => {
     const storage = memoryStorage()
     expect((await handleBenchRequest(post('x'.repeat(5000)), storage)).status).toBe(413)

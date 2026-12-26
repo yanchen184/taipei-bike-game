@@ -95,7 +95,7 @@ class PhaseBoundary extends Component<{ onFail: (reason: string) => void; childr
   }
 }
 
-const PROGRESS_NOTES: Readonly<Record<DeliveryState['status'], string>> = { sending: '傳回中…', sent: '目前進度已傳回', failed: '還沒傳回，量完會再送' }
+const PROGRESS_NOTES: Readonly<Record<DeliveryState['status'], string>> = { sending: '儲存中…', sent: '目前進度已存到伺服器', failed: '還沒存到伺服器，量完會再送' }
 
 interface MeasuringProps {
   report: BenchReport
@@ -129,7 +129,7 @@ function Measuring({ report, delivery, onRun, onSkip }: MeasuringProps) {
               <span key={p.id} className={`h-1.5 flex-1 rounded-full ${k < settled ? 'bg-amber-400' : k === settled ? 'bg-amber-400/40' : 'bg-white/20'}`} />
             ))}
           </div>
-          <p className="text-sm text-stone-200">約 1 分半，看到「已送出」才算完成。請不要切到別的 App。</p>
+          <p className="text-sm text-stone-200">還在量，約 1 分半，量完會換成結果頁。請不要切到別的 App。</p>
           <p data-testid="bench-delivery" className="text-sm text-stone-300">
             {PROGRESS_NOTES[delivery.status]}
           </p>

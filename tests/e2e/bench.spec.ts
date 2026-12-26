@@ -12,9 +12,9 @@ async function fakeApi(page: Page) {
     put: <T>(key: string, value: T) => Promise.resolve(void stored.set(key, value)),
   }
   const api = { down: false, reports: () => (stored.get('reports') ?? []) as BenchReport[] }
-  await page.route(API, async (route) => {
+  await page.route(`${API}*`, async (route) => {
     if (api.down) return route.abort('internetdisconnected')
-    const response = await handleBenchRequest(new Request(API, { method: 'POST', body: route.request().postData() }), storage)
+    const response = await handleBenchRequest(new Request(route.request().url(), { method: route.request().method(), body: route.request().postData() }), storage)
     await route.fulfill({ status: response.status, headers: { 'access-control-allow-origin': '*' }, body: await response.text() })
   })
   return api
