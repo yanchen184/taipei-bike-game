@@ -15,7 +15,7 @@ for (let k = 0; k < Number(rounds); k++) {
   const cdp = await context.newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(cpu) })
   await page.goto(url)
-  await page.getByText('已送出').waitFor({ timeout: 5 * 60_000 })
+  await page.getByText('已送出', { exact: true }).waitFor({ timeout: 5 * 60_000 })
   console.log(JSON.stringify({ round: k + 1, renderer: report.device.renderer, runs: report.runs.map((r) => [r.id, r.median, r.low1]) }))
   await context.close()
 }

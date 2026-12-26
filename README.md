@@ -64,9 +64,17 @@
 
 ## 手機效能量測
 
-手機打開 `https://bike.yanchen.app/?bench=1`，放著約 2 分鐘：自動騎固定路線，原本畫面與高、中、低三種畫質各量一次 → POST `/api/bench` → 畫面顯示「已送出」與數字。
+手機打開 `https://bike.yanchen.app/?bench=1`，放著約 1 分半，看到「已送出」才算完成。
+
+自動騎固定路線，原本畫面與高、中、低三種畫質各量一次 → 開始時與每量完一段各 POST 一次 `/api/bench`，更新同一筆 → 畫面顯示「已送出」，或失敗原因與「再送一次」。
 
 結果：`https://bike-api.yanchen.app/api/bench`（JSON，保留最近 100 筆，不存 IP 與帳號）。
+
+| 欄位 | 內容 |
+|------|------|
+| `complete` | `false` 代表中途離開或還在量 |
+| `runs` | 量到的 FPS |
+| `skipped` | 沒量到的畫質與原因 |
 
 本機量測（無頭 chromium、390×844、CPU 降速 4 倍、RTX 4070、關閉 vsync，新舊交替 5 輪的中位數，2026-12-24）：
 

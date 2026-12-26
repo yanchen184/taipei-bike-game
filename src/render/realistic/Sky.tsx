@@ -98,7 +98,6 @@ export function Sky() {
       scene.environment = null
       scene.environmentIntensity = 1
       scene.fog = fog
-      gl.shadowMap.enabled = false
       dome.geometry.dispose()
       dome.material.dispose()
     }

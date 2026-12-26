@@ -1,5 +1,5 @@
 import type * as THREE from 'three'
-import { BLOCK_SIZE, ROAD_WIDTH, SIDEWALK } from '../../sim/city'
+import { BLOCK_SIZE, SIDEWALK } from '../../sim/city'
 import type { CityMap } from '../../sim/types'
 import { crosswalks, roadMarkings } from '../city/Ground'
 import { DECK_THICKNESS, DECK_WIDTH } from '../city/Mrt'
@@ -21,8 +21,6 @@ const LAWN = '#e2dc8e'
 const WHITE = '#d9d9d2'
 const YELLOW = '#d99a1c'
 const RED = '#b3261e'
-const PATCH = '#2b2a29'
-const MANHOLE = '#4a4742'
 
 export interface GroundGeometry {
   asphalt: THREE.BufferGeometry
@@ -36,12 +34,6 @@ export interface GroundGeometry {
 
 function paintMark(g: GeometryBuilder, p: Placement, color: string): void {
   g.floor(p.x - p.sx / 2, p.z - p.sz / 2, p.x + p.sx / 2, p.z + p.sz / 2, PAINT_Y, WEAR_TILE, color)
-}
-
-/** 可重現的 0–1 亂數 */
-function scatter(k: number): number {
-  const s = Math.sin(k * 127.1 + 11.7) * 43758.5453
-  return s - Math.floor(s)
 }
 
 function buildViaduct({ mrt, roads, size }: CityMap): THREE.BufferGeometry {
@@ -72,22 +64,12 @@ export function buildGround(city: CityMap): GroundGeometry {
   marks.yellow.forEach((p) => paintMark(paint, p, YELLOW))
   crosswalks(city).forEach((p) => paintMark(paint, p, WHITE))
 
-  const lane = ROAD_WIDTH / 2 - SIDEWALK
-  const frontages = city.blocks.flatMap((block) => SIDES.map((side) => ({ block, side })))
-  frontages.forEach(({ block, side }, k) => {
-    const strip = (a0: number, a1: number, o0: number, o1: number, color: string) => {
-      const [p, q] = [frontagePoint(block.rect, side, a0, o0), frontagePoint(block.rect, side, a1, o1)]
-      paint.floor(Math.min(p.x, q.x), Math.min(p.z, q.z), Math.max(p.x, q.x), Math.max(p.z, q.z), PAINT_Y, WEAR_TILE, color)
+  // 路邊禁停紅線
+  for (const block of city.blocks) {
+    for (const side of SIDES) {
+      const [p, q] = [frontagePoint(block.rect, side, 1, SIDEWALK + 0.06), frontagePoint(block.rect, side, BLOCK_SIZE - 1, SIDEWALK + 0.18)]
+      paint.floor(Math.min(p.x, q.x), Math.min(p.z, q.z), Math.max(p.x, q.x), Math.max(p.z, q.z), PAINT_Y, WEAR_TILE, RED)
     }
-    strip(1, BLOCK_SIZE - 1, SIDEWALK + 0.06, SIDEWALK + 0.18, RED)
-    for (let n = 0; n < 2; n++) {
-      const seed = k * 10 + n
-      const a = 4 + scatter(seed) * (BLOCK_SIZE - 16)
-      const o = SIDEWALK + 0.6 + scatter(seed + 0.3) * (lane - 3.4)
-      strip(a, a + 2 + scatter(seed + 0.6) * 7, o, o + 0.9 + scatter(seed + 0.8) * 1.2, PATCH)
-      const m = 3 + scatter(seed + 0.45) * (BLOCK_SIZE - 6)
-      strip(m, m + 0.62, o + 1.4, o + 2.02, MANHOLE)
-    }
-  })
+  }
   return { viaduct: buildViaduct(city), asphalt: asphalt.build(), paving: paving.build(), grass: grass.build(), curb: curb.build(), paint: paint.build() }
 }

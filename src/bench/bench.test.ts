@@ -6,9 +6,12 @@ import { parseReport } from './report'
 import { frameStats } from './stats'
 
 const report = {
+  id: 'a1b2c3',
   version: 'abc',
   device: { ua: 'Mozilla/5.0', screen: [390, 844], viewport: [390, 700], dpr: 3, renderer: 'Apple GPU' },
   runs: [{ id: 'classic', median: 60, low1: 41.2, frames: 3600, seconds: 60 }],
+  skipped: [],
+  complete: false,
 }
 
 describe('效能量測', () => {
@@ -20,10 +23,19 @@ describe('效能量測', () => {
 
   test('只收已知欄位，其餘丟掉；格式不符不收', () => {
     expect(parseReport({ ...report, name: '阿明' })).toEqual(report)
-    expect(parseReport({ ...report, runs: [] })).toBeNull()
+    expect(parseReport({ ...report, id: undefined })).toBeNull()
+    expect(parseReport({ ...report, complete: 'yes' })).toBeNull()
+    expect(parseReport({ ...report, skipped: [{ id: 'high' }] })).toBeNull()
     expect(parseReport({ ...report, runs: Array(9).fill(report.runs[0]) })).toBeNull()
     expect(parseReport({ ...report, device: { ...report.device, ua: 'x'.repeat(401) } })).toBeNull()
     expect(parseReport({ ...report, runs: [{ ...report.runs[0], median: '60' }] })).toBeNull()
+  })
+
+  test('剛開始還沒有任何一段、或某段被跳過，都收得下', () => {
+    const started = { ...report, runs: [] }
+    const skipped = { ...report, skipped: [{ id: 'high', reason: '素材沒載到' }] }
+    expect(parseReport(started)).toEqual(started)
+    expect(parseReport(skipped)).toEqual(skipped)
   })
 
   test('固定路線：每 0.5 m 取一點都連續，且不會騎進建築', () => {

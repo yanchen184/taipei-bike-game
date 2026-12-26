@@ -5,9 +5,12 @@ import { memoryStorage } from './tickets'
 
 const URL = 'https://bike-api.yanchen.app/api/bench'
 const report = {
+  id: 'a1b2c3',
   version: 'abc',
   device: { ua: 'Mozilla/5.0', screen: [390, 844], viewport: [390, 700], dpr: 3, renderer: 'Apple GPU' },
   runs: [{ id: 'classic', median: 60, low1: 41.2, frames: 3600, seconds: 60 }],
+  skipped: [],
+  complete: false,
 }
 const post = (body: string, headers: Record<string, string> = {}) => new Request(URL, { method: 'POST', body, headers })
 
@@ -16,7 +19,7 @@ describe('效能量測 API', () => {
     const storage = memoryStorage()
     const at = Date.parse('2026-12-24T10:00:00Z')
     expect((await handleBenchRequest(post(JSON.stringify({ ...report, name: '阿明' })), storage, () => at)).status).toBe(201)
-    expect(await (await handleBenchRequest(new Request(URL), storage)).json()).toEqual({ reports: [{ at: '2026-12-24T10:00:00.000Z', ...report }] })
+    expect(await (await handleBenchRequest(new Request(URL), storage)).json()).toEqual({ reports: [{ at: '2026-12-24T10:00:00.000Z', updated: '2026-12-24T10:00:00.000Z', ...report }] })
   })
 
   test('太大、不是 JSON、格式不符都不收', async () => {
@@ -27,10 +30,29 @@ describe('效能量測 API', () => {
     expect(storage.map.size).toBe(0)
   })
 
+  test('同一次量測的新進度更新同一筆，晚到的舊進度不覆蓋', async () => {
+    const storage = memoryStorage()
+    const done = { ...report, runs: [...report.runs, { ...report.runs[0]!, id: 'high' }], complete: true }
+    const send = async (body: unknown, at: string) => (await handleBenchRequest(post(JSON.stringify(body)), storage, () => Date.parse(at))).status
+    expect(await send({ ...report, runs: [] }, '2026-12-24T10:00:00Z')).toBe(201)
+    expect(await send(done, '2026-12-24T10:01:00Z')).toBe(200)
+    expect(await send(report, '2026-12-24T10:02:00Z')).toBe(200)
+    expect(storage.map.get('reports')).toEqual([{ at: '2026-12-24T10:00:00.000Z', updated: '2026-12-24T10:01:00.000Z', ...done }])
+  })
+
+  test('到了每小時上限，進行中的量測仍可更新', async () => {
+    const storage = memoryStorage()
+    const send = async (body: unknown) => (await handleBenchRequest(post(JSON.stringify(body)), storage, () => 0)).status
+    for (let k = 0; k < REPORTS_PER_HOUR; k++) await send({ ...report, id: `run-${k}`, runs: [] })
+    expect(await send(report)).toBe(429)
+    expect(await send({ ...report, id: 'run-0' })).toBe(200)
+  })
+
   test('每小時筆數與保留筆數有上限', async () => {
     const storage = memoryStorage()
     let at = 0
-    const send = async () => (await handleBenchRequest(post(JSON.stringify(report)), storage, () => at)).status
+    let n = 0
+    const send = async () => (await handleBenchRequest(post(JSON.stringify({ ...report, id: `run-${n++}` })), storage, () => at)).status
     for (let k = 0; k < REPORTS_PER_HOUR; k++) expect(await send()).toBe(201)
     expect(await send()).toBe(429)
     for (let k = 0; k < MAX_REPORTS; k++) {

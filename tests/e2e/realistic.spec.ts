@@ -38,6 +38,19 @@ test.describe('寫實街景', () => {
     expect(assets.length).toBeGreaterThan(0)
   })
 
+  test('換上街景之後，陰影一直跟著玩家', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('taipei-bike-quality', JSON.stringify({ setting: 'high' })))
+    await startSolo(page)
+    await streetReady(page)
+    // 預熱用的場景在換上 1 秒後才拆掉
+    await page.waitForTimeout(2000)
+    for (const [x, z] of [[184, 88.1], [400, 88.1]] as const) {
+      expect(await page.evaluate(([px, pz]) => window.__taipei!.shadowAt(px, pz), [x, z] as const)).toBe(false)
+      await page.evaluate(([px, pz]) => window.__taipei!.teleport(px, pz, 0), [x, z] as const)
+      await expect.poll(() => page.evaluate(([px, pz]) => window.__taipei!.shadowAt(px, pz), [x, z] as const)).toBe(true)
+    }
+  })
+
   test('連線房間也是寫實街景', async ({ page }) => {
     await createRoom(page, '房主')
     await streetReady(page)
