@@ -15,6 +15,7 @@ test('手機效能量測：完整量一次，從 API 讀回同一筆', async ({ 
   expect((await stored())!.complete).toBe(false)
   await expect(page.getByTestId('bench-status')).toHaveText('已送出', { timeout: 4 * 60_000 })
   await page.screenshot({ path: testInfo.outputPath('bench.png') })
+  await expect(page.getByTestId('bench-id')).toContainText(id.slice(0, 8))
   const done = (await stored())!
   expect(done.complete).toBe(true)
   expect(done.automated).toBe(true)

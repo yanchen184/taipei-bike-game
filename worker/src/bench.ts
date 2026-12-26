@@ -15,12 +15,16 @@ interface StoredReport extends BenchReport {
   updated: string
 }
 
-const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8' } })
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
 
-/** 手機效能量測：POST 存一筆或更新同一次量測、GET 讀全部（新的在前）；不記 IP 也不記帳號 */
+/** 手機效能量測：POST 存一筆或更新同一次量測、GET 讀全部（新的在前），帶 ?id= 只讀那一筆；不記 IP 也不記帳號 */
 export async function handleBenchRequest(request: Request, storage: KeyValueStorage, now = () => Date.now()): Promise<Response> {
-  const reports = (await storage.get<StoredReport[]>(KEY)) ?? []
-  if (request.method === 'GET') return json(200, { reports })
+  const load = async () => (await storage.get<StoredReport[]>(KEY)) ?? []
+  if (request.method === 'GET') {
+    const id = new URL(request.url).searchParams.get('id')
+    const reports = await load()
+    return json(200, { reports: id === null ? reports : reports.filter((r) => r.id === id) })
+  }
   if (request.method !== 'POST') return json(405, { error: '只接受 GET 與 POST' })
   const text = await request.text()
   if (new TextEncoder().encode(text).length > MAX_REPORT_BYTES) return json(413, { error: '請求內容太大' })
@@ -32,6 +36,8 @@ export async function handleBenchRequest(request: Request, storage: KeyValueStor
   }
   const report = parseReport(body)
   if (!report) return json(400, { error: '量測格式不符' })
+  // 內容收完才讀舊資料：讀與寫之間不能等網路，否則重疊的請求會互相蓋掉
+  const reports = await load()
   const time = new Date(now()).toISOString()
   const same = reports.find((r) => r.id === report.id)
   if (same) {

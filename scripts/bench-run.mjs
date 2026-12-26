@@ -8,9 +8,9 @@ for (let k = 0; k < Number(rounds); k++) {
   const page = await context.newPage()
   page.on('pageerror', (e) => console.error('pageerror', e.message))
   let report = null
-  await page.route('**/api/bench', async (route) => {
-    report = route.request().postDataJSON()
-    await route.fulfill({ status: 201, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: { ok: true } })
+  await page.route('**/api/bench*', async (route) => {
+    report = route.request().postDataJSON() ?? report
+    await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: { ok: true, reports: [report] } })
   })
   const cdp = await context.newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(cpu) })
