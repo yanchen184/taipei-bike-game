@@ -16,6 +16,12 @@ const BRAKE_DISTANCE = 18
 /** 轉彎時高於這個速度（m/s）就先滑行 */
 const TURN_SPEED = 5
 
+/** 對騎時，領先的人在終點前這麼遠（m）等對手通過最後一個檢查點：第一名到終點 30 秒後就結算 */
+const HOLD_DISTANCE = 25
+
+// webkit 錄 trace 時每秒只能操作 2–3 次，騎不完一局
+test.use({ trace: 'off' })
+
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
 function currentRace(page: Page): Promise<DebugRace | null> {
@@ -75,7 +81,7 @@ async function stick(page: Page): Promise<Controls> {
   return { set: (forward, right) => page.mouse.move(cx + right * 45, cy - forward * 45) }
 }
 
-/** 前方煞得住的距離內有車（例如停紅燈） */
+/** 前方煞得住的距離內有車（例如停紅燈）或另一位玩家 */
 function blocked(bike: { pos: Point; heading: number; speed: number }, cars: readonly Point[]): boolean {
   const [fx, fz] = [Math.sin(bike.heading), Math.cos(bike.heading)]
   return cars.some((c) => {
@@ -85,12 +91,20 @@ function blocked(bike: { pos: Point; heading: number; speed: number }, cars: rea
   })
 }
 
-/** 用鍵盤或搖桿從起點騎到終點，不瞬移 */
-async function rideCourse(page: Page, controls: Controls): Promise<void> {
+/** 只剩終點還沒到 */
+const onLastLeg = (race: DebugRace) => race.view.cp >= race.checkpoints.length - 1
+
+/** 用鍵盤或搖桿從起點騎到終點，不瞬移；有 rival 時在終點前等他 */
+async function rideCourse(page: Page, controls: Controls, rival?: Page): Promise<void> {
   let leg = 0
   let stuckSince = Date.now()
   for (;;) {
-    const [race, { player }, cars] = await Promise.all([currentRace(page), snapshot(page), page.evaluate(() => window.__taipei!.cars().map((c) => c.pos))])
+    const [race, { player }, cars, rivals] = await Promise.all([
+      currentRace(page),
+      snapshot(page),
+      page.evaluate(() => window.__taipei!.cars().map((c) => c.pos)),
+      page.evaluate(() => window.__taipei!.remotes().map(({ x, z }) => ({ x, z }))),
+    ])
     if (!race || race.view.finished || race.view.phase !== 'racing') return
     const bike = player.bike!
     const ahead = pointAhead(race.nodes, leg, bike.pos, LOOKAHEAD)
@@ -98,10 +112,17 @@ async function rideCourse(page: Page, controls: Controls): Promise<void> {
     const { target: corner } = pointAhead(race.nodes, leg, bike.pos, BRAKE_DISTANCE)
     const bend = Math.abs(wrap(bike.heading - Math.atan2(corner.x - bike.pos.x, corner.z - bike.pos.z)))
     const turn = wrap(bike.heading - Math.atan2(ahead.target.x - bike.pos.x, ahead.target.z - bike.pos.z))
-    const wait = blocked(bike, cars)
-    const forward = wait ? (bike.speed > 0.8 ? -1 : 0) : bend > 0.25 && bike.speed > TURN_SPEED ? 0 : 1
+    // 只讓比自己更接近前方目標的玩家，兩人才不會互等；最後一段不讓，騎完的人會停在終點
+    const toCorner = (p: Point) => Math.hypot(p.x - corner.x, p.z - corner.z)
+    const wait = blocked(bike, [...cars, ...(onLastLeg(race) ? [] : rivals.filter((r) => toCorner(r) < toCorner(bike.pos)))])
+    const finish = race.checkpoints.at(-1)!
+    const nearFinish = onLastLeg(race) && Math.hypot(finish.x - bike.pos.x, finish.z - bike.pos.z) < HOLD_DISTANCE
+    const rivalRace = nearFinish && rival ? await currentRace(rival) : null
+    const hold = rivalRace !== null && !rivalRace.view.finished && !onLastLeg(rivalRace)
+    const stop = wait || hold
+    const forward = stop ? (bike.speed > 0.8 ? -1 : 0) : bend > 0.25 && bike.speed > TURN_SPEED ? 0 : 1
     await controls.set(forward, Math.max(-1, Math.min(1, turn * 2.2)))
-    if (bike.speed > 0.5 || wait) stuckSince = Date.now()
+    if (bike.speed > 0.5 || stop) stuckSince = Date.now()
     if (Date.now() - stuckSince > 6000) {
       await page.keyboard.press('r')
       const last = race.checkpoints[race.view.cp - 1]
@@ -153,7 +174,7 @@ test('寫實街景：線上房間兩個分頁對騎一局', async ({ page, conte
     await page.getByTestId('race-start').click()
     for (const p of [page, guest]) await expect.poll(async () => (await currentRace(p))?.view.phase, { timeout: 60_000 }).toBe('racing')
     await page.screenshot({ path: testInfo.outputPath('online-start.png') })
-    await Promise.all([page, guest].map((p) => rideCourse(p, keyboard(p))))
+    await Promise.all([rideCourse(page, keyboard(page), guest), rideCourse(guest, keyboard(guest), page)])
     for (const p of [page, guest]) await expect(p.getByTestId('race-results')).toBeVisible({ timeout: 60_000 })
     await guest.screenshot({ path: testInfo.outputPath('online-results.png') })
     for (const p of [page, guest]) {

@@ -12,6 +12,7 @@ const report = {
   runs: [{ id: 'classic', median: 60, low1: 41.2, frames: 3600, seconds: 60 }],
   skipped: [],
   complete: false,
+  automated: false,
 }
 
 describe('效能量測', () => {
