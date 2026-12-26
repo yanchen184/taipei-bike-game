@@ -3,6 +3,9 @@ import type { BenchReport } from '../../src/bench/report'
 
 const API = 'https://bike-api.yanchen.app/api/bench'
 
+// 錄 trace 會拖慢畫面，量到的 FPS 不準
+test.use({ trace: 'off' })
+
 test('手機效能量測：完整量一次，從 API 讀回同一筆', async ({ page, request }, testInfo) => {
   const sent = page.waitForRequest((r) => r.url() === API && r.method() === 'POST')
   await page.goto('./?bench=1')
@@ -14,6 +17,7 @@ test('手機效能量測：完整量一次，從 API 讀回同一筆', async ({ 
   await page.screenshot({ path: testInfo.outputPath('bench.png') })
   const done = (await stored())!
   expect(done.complete).toBe(true)
+  expect(done.automated).toBe(true)
   expect(done.runs.map((r) => r.id)).toEqual(['classic', 'high', 'medium', 'low'])
   console.log(testInfo.project.name, JSON.stringify(done))
 })

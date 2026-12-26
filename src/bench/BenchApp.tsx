@@ -32,6 +32,7 @@ const newReport = (): BenchReport => ({
   runs: [],
   skipped: [],
   complete: false,
+  automated: navigator.webdriver === true,
 })
 
 const withProgress = (report: BenchReport, change: Partial<Pick<BenchReport, 'runs' | 'skipped'>>): BenchReport => {

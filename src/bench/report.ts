@@ -32,6 +32,8 @@ export interface BenchReport {
   skipped: readonly BenchSkip[]
   /** 每一段都量完或跳過 */
   complete: boolean
+  /** 由自動化瀏覽器（Playwright 等）送出，不是真人的裝置 */
+  automated: boolean
 }
 
 /** 已經有結果的段數 */
@@ -66,11 +68,11 @@ function parseSkip(v: unknown): BenchSkip | null {
 /** 只留下已知欄位；格式不符回傳 null */
 export function parseReport(v: unknown): BenchReport | null {
   if (v === null || typeof v !== 'object') return null
-  const { id, version, device, runs, skipped, complete } = v as Record<string, unknown>
+  const { id, version, device, runs, skipped, complete, automated } = v as Record<string, unknown>
   if (device === null || typeof device !== 'object' || !Array.isArray(runs) || !Array.isArray(skipped) || runs.length + skipped.length > MAX_RUNS || typeof complete !== 'boolean') return null
   const d = device as Record<string, unknown>
   const [id0, v0, ua, screen, viewport, dpr, renderer] = [text(id, 40), text(version, 48), text(d.ua, 400), pair(d.screen), pair(d.viewport), number(d.dpr, 16), text(d.renderer, 200)]
   const [parsedRuns, parsedSkips] = [runs.map(parseRun), skipped.map(parseSkip)]
   if (id0 === null || v0 === null || ua === null || !screen || !viewport || dpr === null || renderer === null || parsedRuns.includes(null) || parsedSkips.includes(null)) return null
-  return { id: id0, version: v0, device: { ua, screen, viewport, dpr, renderer }, runs: parsedRuns as BenchRun[], skipped: parsedSkips as BenchSkip[], complete }
+  return { id: id0, version: v0, device: { ua, screen, viewport, dpr, renderer }, runs: parsedRuns as BenchRun[], skipped: parsedSkips as BenchSkip[], complete, automated: automated === true }
 }

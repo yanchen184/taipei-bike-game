@@ -11,6 +11,7 @@ const report = {
   runs: [{ id: 'classic', median: 60, low1: 41.2, frames: 3600, seconds: 60 }],
   skipped: [],
   complete: false,
+  automated: false,
 }
 const post = (body: string, headers: Record<string, string> = {}) => new Request(URL, { method: 'POST', body, headers })
 

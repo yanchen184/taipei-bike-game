@@ -75,6 +75,7 @@
 | `complete` | `false` 代表中途離開或還在量 |
 | `runs` | 量到的 FPS |
 | `skipped` | 沒量到的畫質與原因 |
+| `automated` | `true` 代表自動化測試送的，不是真裝置 |
 
 本機量測（無頭 chromium、390×844、CPU 降速 4 倍、RTX 4070、關閉 vsync、每段 6 秒，3 輪的中位數，2026-12-26）：
 

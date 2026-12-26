@@ -9,6 +9,7 @@ const report: BenchReport = {
   runs: [],
   skipped: [],
   complete: false,
+  automated: false,
 }
 const reply = (status: number, body: unknown) => () => Promise.resolve(new Response(JSON.stringify(body), { status }))
 const offline = () => Promise.reject(new TypeError('Load failed'))
