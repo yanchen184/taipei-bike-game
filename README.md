@@ -60,22 +60,30 @@
 | 來源、作者、授權 | [docs/realistic-assets.md](docs/realistic-assets.md)，遊戲標題頁「素材來源」 |
 | 整局騎完的驗收 | `npx playwright test --config playwright.live.config.ts realistic` |
 
-![寫實街景前後對照](docs/images/realistic-full/compare-1440.webp)
+![寫實街景路面與陰影，左改前、右改後](docs/images/realistic-r3/compare-1440-high.webp)
 
 ## 手機效能量測
 
-手機打開 `https://bike.yanchen.app/?bench=1`，放著約 2 分鐘：自動騎固定路線，原本畫面與高、中、低三種畫質各量一次 → POST `/api/bench` → 畫面顯示「已送出」與數字。
+手機打開 `https://bike.yanchen.app/?bench=1`，放著約 1 分半，看到「已送出」才算完成。
+
+自動騎固定路線，原本畫面與高、中、低三種畫質各量一次 → 開始時與每量完一段各 POST 一次 `/api/bench`，更新同一筆 → 畫面顯示「已送出」，或失敗原因與「再送一次」。
 
 結果：`https://bike-api.yanchen.app/api/bench`（JSON，保留最近 100 筆，不存 IP 與帳號）。
 
-本機量測（無頭 chromium、390×844、CPU 降速 4 倍、RTX 4070、關閉 vsync，新舊交替 5 輪的中位數，2026-12-24）：
+| 欄位 | 內容 |
+|------|------|
+| `complete` | `false` 代表中途離開或還在量 |
+| `runs` | 量到的 FPS |
+| `skipped` | 沒量到的畫質與原因 |
+
+本機量測（無頭 chromium、390×844、CPU 降速 4 倍、RTX 4070、關閉 vsync、每段 6 秒，3 輪的中位數，2026-12-26）：
 
 | 畫面 | FPS 中位數 | 1% low |
 |------|------|------|
-| 改前（1fcb783） | 175 | 71 |
-| 高 | 156 | 50 |
-| 中 | 185 | 66 |
-| 低 | 213 | 84 |
+| 原本的畫面 | 208 | 29 |
+| 高 | 192 | 36 |
+| 中 | 238 | 41 |
+| 低 | 294 | 55 |
 
 390、Fast 4G、無快取：打開網址到可以騎，改前 2.1 秒、現在 2.0 秒；寫實街景在背景下載與編譯，好了才換上，換的瞬間停頓約 0.4–0.6 秒（量測機器忙碌時）。總下載量由 1.25 MB 變成 3.74 MB。重量：`node scripts/load-time.mjs <網址> <輪數>`。
 

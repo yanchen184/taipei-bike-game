@@ -9,6 +9,12 @@ export interface BenchRun {
   seconds: number
 }
 
+/** 沒量成的一段與原因 */
+export interface BenchSkip {
+  id: string
+  reason: string
+}
+
 export interface BenchDevice {
   ua: string
   screen: readonly [number, number]
@@ -18,10 +24,18 @@ export interface BenchDevice {
 }
 
 export interface BenchReport {
+  /** 同一次量測每量完一段就重送一次，伺服器用它更新同一筆 */
+  id: string
   version: string
   device: BenchDevice
   runs: readonly BenchRun[]
+  skipped: readonly BenchSkip[]
+  /** 每一段都量完或跳過 */
+  complete: boolean
 }
+
+/** 已經有結果的段數 */
+export const settledCount = (r: Pick<BenchReport, 'runs' | 'skipped'>): number => r.runs.length + r.skipped.length
 
 export const MAX_REPORT_BYTES = 4096
 const MAX_RUNS = 8
@@ -42,14 +56,21 @@ function parseRun(v: unknown): BenchRun | null {
   return { id, median, low1, frames, seconds }
 }
 
+function parseSkip(v: unknown): BenchSkip | null {
+  if (v === null || typeof v !== 'object') return null
+  const { id, reason } = v as Record<string, unknown>
+  const [i, why] = [text(id, 24), text(reason, 120)]
+  return i === null || why === null ? null : { id: i, reason: why }
+}
+
 /** 只留下已知欄位；格式不符回傳 null */
 export function parseReport(v: unknown): BenchReport | null {
   if (v === null || typeof v !== 'object') return null
-  const { version, device, runs } = v as Record<string, unknown>
-  if (device === null || typeof device !== 'object' || !Array.isArray(runs) || runs.length === 0 || runs.length > MAX_RUNS) return null
+  const { id, version, device, runs, skipped, complete } = v as Record<string, unknown>
+  if (device === null || typeof device !== 'object' || !Array.isArray(runs) || !Array.isArray(skipped) || runs.length + skipped.length > MAX_RUNS || typeof complete !== 'boolean') return null
   const d = device as Record<string, unknown>
-  const [v0, ua, screen, viewport, dpr, renderer] = [text(version, 48), text(d.ua, 400), pair(d.screen), pair(d.viewport), number(d.dpr, 16), text(d.renderer, 200)]
-  const parsed = runs.map(parseRun)
-  if (v0 === null || ua === null || !screen || !viewport || dpr === null || renderer === null || parsed.includes(null)) return null
-  return { version: v0, device: { ua, screen, viewport, dpr, renderer }, runs: parsed as BenchRun[] }
+  const [id0, v0, ua, screen, viewport, dpr, renderer] = [text(id, 40), text(version, 48), text(d.ua, 400), pair(d.screen), pair(d.viewport), number(d.dpr, 16), text(d.renderer, 200)]
+  const [parsedRuns, parsedSkips] = [runs.map(parseRun), skipped.map(parseSkip)]
+  if (id0 === null || v0 === null || ua === null || !screen || !viewport || dpr === null || renderer === null || parsedRuns.includes(null) || parsedSkips.includes(null)) return null
+  return { id: id0, version: v0, device: { ua, screen, viewport, dpr, renderer }, runs: parsedRuns as BenchRun[], skipped: parsedSkips as BenchSkip[], complete }
 }

@@ -23,3 +23,14 @@ export function sceneSurfaces(scene: THREE.Object3D): SceneSurfaces {
   })
   return { maps: [...maps].sort(), glowing: [...glowing].sort() }
 }
+
+/** 太陽最近一次畫的陰影貼圖有沒有涵蓋地面上這一點；沒有陰影時為 false */
+export function shadowCovers(scene: THREE.Object3D, x: number, z: number): boolean {
+  let covered = false
+  scene.traverse((o) => {
+    if (!(o instanceof THREE.DirectionalLight) || !o.castShadow || !o.shadow.map) return
+    const { x: u, y: v } = new THREE.Vector3(x, 0, z).applyMatrix4(o.shadow.matrix)
+    covered ||= u > 0 && u < 1 && v > 0 && v < 1
+  })
+  return covered
+}

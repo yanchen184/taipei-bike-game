@@ -1,6 +1,6 @@
 import type * as THREE from 'three'
 import { readNightGlow } from '../render/materials'
-import { sceneSurfaces, type SceneSurfaces } from '../render/sceneProbe'
+import { sceneSurfaces, shadowCovers, type SceneSurfaces } from '../render/sceneProbe'
 import { textureStatus } from '../render/textures'
 import { hornPlayCount } from './audio'
 import type { RaceController, RaceView } from '../modes/race/controller'
@@ -39,6 +39,8 @@ export interface TaipeiDebug {
   race(): DebugRace | null
   /** 場景中是否有這個名字的物件 */
   hasObject(name: string): boolean
+  /** 陰影貼圖有沒有涵蓋地面上這一點 */
+  shadowAt(x: number, z: number): boolean
   /** 這個名字的物件畫在畫面上時的世界座標；不存在或本身、上層被隱藏時為 null */
   shown(name: string): Vec2 | null
   /** 這個名字的物件自己的翻滾角（rotation.z，腳踏車的車身傾角）；不存在時為 null */
@@ -107,6 +109,7 @@ export function installDebug(
     room: () =>
       online && { code: online.link.code, uid: online.link.uid, seed: online.link.meta.seed, players: online.store.getRoster() },
     hasObject: (name) => scene?.getObjectByName(name) !== undefined,
+    shadowAt: (x, z) => scene !== null && shadowCovers(scene, x, z),
     shown: (name) => {
       const object = scene?.getObjectByName(name)
       if (!object) return null

@@ -19,8 +19,9 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: GPU } },
-    { name: 'firefox', testMatch: /(card|realistic)\.spec\.ts/, use: { ...devices['Desktop Firefox'] } },
-    { name: 'mobile', testMatch: /realistic\.spec\.ts/, use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium', viewport: { width: 390, height: 844 }, launchOptions: GPU } },
+    { name: 'firefox', testMatch: /(bench|card|realistic)\.spec\.ts/, use: { ...devices['Desktop Firefox'] } },
+    { name: 'mobile', testMatch: /(bench|realistic)\.spec\.ts/, use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium', viewport: { width: 390, height: 844 }, launchOptions: GPU } },
+    { name: 'iphone', testMatch: /bench\.spec\.ts/, use: { ...devices['iPhone 13'] } },
     { name: 'webkit', testMatch: /(card|realistic)\.spec\.ts/, use: { ...devices['Desktop Safari'] } },
   ],
 })
