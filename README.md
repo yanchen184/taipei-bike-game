@@ -60,7 +60,7 @@
 | 來源、作者、授權 | [docs/realistic-assets.md](docs/realistic-assets.md)，遊戲標題頁「素材來源」 |
 | 整局騎完的驗收 | `npx playwright test --config playwright.live.config.ts realistic` |
 
-![寫實街景前後對照](docs/images/realistic-full/compare-1440.webp)
+![寫實街景路面與陰影，左改前、右改後](docs/images/realistic-r3/compare-1440-high.webp)
 
 ## 手機效能量測
 
